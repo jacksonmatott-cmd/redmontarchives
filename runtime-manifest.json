@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "files": [
     {
       "name": "404.html",
@@ -11,7 +11,7 @@
     },
     {
       "name": "UPLOAD-README.txt",
-      "sha256": "2555b17e32be5066d361557f0ef7c7956e44ecbb901fec16532d2c10276fba33"
+      "sha256": "67e22f629ddcd7013036f0b1a3726178340fdf2fb2cdddf683404c82a72acbc8"
     },
     {
       "name": "_routes.json",
@@ -19,11 +19,11 @@
     },
     {
       "name": "_worker.js",
-      "sha256": "fa865f905e37a80610d7a2cb6840318cb0321645a92b027bfa76000f1f84404f"
+      "sha256": "691aacf812cc7168fb6769cb0a474eb1b15f9ac0037f7f806cfea655cd4861c5"
     },
     {
       "name": "app.js",
-      "sha256": "345d01f73b64d86a48fc25152d2cdc01a80be12ef6b1edf539d88db57ff97a7d"
+      "sha256": "aef350d05a743a7183c9a5ede4c404554042a74c30bbd0a4651dbce4275aa142"
     },
     {
       "name": "favicon.ico",
@@ -35,7 +35,7 @@
     },
     {
       "name": "index.html",
-      "sha256": "8b711391978f8b74be470902238607734c84785660236d26a271b12648593af6"
+      "sha256": "4f7a1dcaa9cc320bdf0d0f3c8e30a7f5e13a06f1578aae2d1c062739ffdf9e6c"
     },
     {
       "name": "logo.svg",

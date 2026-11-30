@@ -1,5 +1,6 @@
 import {mountEditor,safeHTML} from './editor.js';
 import {enhance,workspace,advancedSearch} from './workspace.js';
+import {codeSequence,watchCodeShortcut} from './code-shortcut.js';
 
 const main=document.getElementById('main');
 const CATEGORIES=['Government','Legislation','Business','Elections','People','Events','Organizations','Other Records'];
@@ -187,5 +188,11 @@ async function start(){
   page('<h1>Page not found</h1><p><a href="/">Return to the archive →</a></p>');
  }catch(e){title('Unable to open this page');page(`<div class="page-intro"><h1>Unable to open this page</h1>${errorMessage(e)}<div class="actions"><a class="button secondary" href="/">Return to archive</a><a class="button primary" href="/account">Your account</a></div></div>`);}
 }
+watchCodeShortcut(async () => {
+ try{
+  const {open}=await send('/api/code-workspace/entry',{keys:codeSequence});
+  location.assign(open);
+ }catch(error){toast(error.message);}
+});
 enhance({api,send,esc,toast,download,copy,getUser:()=>user});
 start();

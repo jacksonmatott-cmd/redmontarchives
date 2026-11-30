@@ -1,6 +1,6 @@
 {
   "name": "redmont-archives",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -17,8 +17,12 @@
     "release": "npm test && npm run build && node tools/sync-runtime.mjs"
   },
   "dependencies": {
+    "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
     "dompurify": "3.4.17",
-    "sanitize-html": "2.18.1"
+    "fflate": "0.8.3",
+    "quickjs-emscripten-core": "0.32.0",
+    "sanitize-html": "2.18.1",
+    "sucrase": "3.35.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

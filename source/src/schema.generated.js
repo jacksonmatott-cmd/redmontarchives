@@ -34,5 +34,21 @@ export const migrations = [
       "CREATE TABLE IF NOT EXISTS ra_corrections (\n id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, document_id INTEGER NOT NULL,\n reporter_user_id INTEGER NOT NULL REFERENCES users(id), message TEXT NOT NULL,\n status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','resolved')),\n created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n)",
       "CREATE INDEX IF NOT EXISTS ra_corrections_status ON ra_corrections(status,id DESC)"
     ]
+  },
+  {
+    "id": "003-code-workspace.sql",
+    "checksum": "e15622192e647bae06804cc82e5efa1da89ded2c2de39e05f2581de8a81672f6",
+    "statements": [
+      "CREATE TABLE IF NOT EXISTS ra_code_sessions (\n  token_hash TEXT PRIMARY KEY,\n  expires_at INTEGER NOT NULL\n)",
+      "CREATE INDEX IF NOT EXISTS ra_code_sessions_expiry ON ra_code_sessions(expires_at)",
+      "CREATE TABLE IF NOT EXISTS ra_code_projects (\n  id TEXT PRIMARY KEY,\n  name_tag TEXT NOT NULL UNIQUE,\n  label TEXT NOT NULL,\n  manifest TEXT NOT NULL,\n  version INTEGER NOT NULL,\n  mutation_id TEXT NOT NULL,\n  updated_at INTEGER NOT NULL\n)",
+      "CREATE TABLE IF NOT EXISTS ra_code_revisions (\n  project_id TEXT NOT NULL REFERENCES ra_code_projects(id) ON DELETE CASCADE,\n  file_id TEXT NOT NULL,\n  version INTEGER NOT NULL,\n  payload TEXT NOT NULL,\n  note TEXT NOT NULL,\n  changed_at INTEGER NOT NULL,\n  PRIMARY KEY (project_id, file_id, version)\n)",
+      "CREATE TABLE IF NOT EXISTS ra_code_audit (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  action TEXT NOT NULL,\n  resource_id TEXT,\n  occurred_at INTEGER NOT NULL\n)",
+      "CREATE INDEX IF NOT EXISTS ra_code_audit_time ON ra_code_audit(occurred_at)",
+      "CREATE TABLE IF NOT EXISTS ra_code_runner (\n  token_hash TEXT PRIMARY KEY,\n  last_seen INTEGER NOT NULL\n)",
+      "CREATE TABLE IF NOT EXISTS ra_code_jobs (\n  id TEXT PRIMARY KEY,\n  project_id TEXT NOT NULL REFERENCES ra_code_projects(id) ON DELETE CASCADE,\n  state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'finished')),\n  task TEXT,\n  result TEXT,\n  lease_hash TEXT,\n  queued_at INTEGER NOT NULL,\n  expires_at INTEGER NOT NULL\n)",
+      "CREATE INDEX IF NOT EXISTS ra_code_jobs_queue ON ra_code_jobs(state, queued_at)",
+      "CREATE INDEX IF NOT EXISTS ra_code_jobs_expiry ON ra_code_jobs(expires_at)"
+    ]
   }
 ];

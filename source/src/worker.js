@@ -2,6 +2,7 @@ import {api} from './api.js';
 import {ensureDatabase} from './schema.js';
 import {publicIndex} from './extended-api.js';
 import {escapeHTML} from './content.js';
+import {codeRoute,isCodeRoute} from './code-routes.js';
 
 const aliases={
  '/index.html':'/','/login.html':'/login','/register.html':'/register','/signup.html':'/register','/signup':'/register',
@@ -12,7 +13,9 @@ const front=/^\/(?:$|library$|settings$|help$|status$|login$|register$|account$|
 export default {async fetch(request,env,ctx){
  const requestId=crypto.randomUUID(),url=new URL(request.url),path=url.pathname.replace(/\/$/,'')||'/';let response,decoded;
  try{decoded=decodeURIComponent(path);}catch{return new Response('Invalid URL encoding.',{status:400,headers:{'X-Request-ID':requestId}});}
- if(/^\/(?:source|src|tools|tests|migrations|docs|node_modules)(?:\/|$)/.test(decoded)||decoded.split('/').some(x=>x.startsWith('.'))||/^\/(?:package(?:-lock)?\.json|AGENTS\.md|CHECKSUMS\.txt|BUILD-INFO\.json|build\.mjs)$/.test(decoded))response=new Response('Page not found.',{status:404,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+ const staticPath=decoded.replace(/[\\/]+/g,'/').toLowerCase();
+ if(/(?:^|\/)(?:_worker\.js|upload-readme\.txt)(?:\/|$)/.test(staticPath)||/^\/(?:source|src|tools|tests|migrations|docs|runner|node_modules)(?:\/|$)/.test(staticPath)||staticPath.split('/').some(x=>x.startsWith('.'))||/^\/(?:package(?:-lock)?\.json|AGENTS\.md|CHECKSUMS\.txt|BUILD-INFO\.json|build\.mjs)$/.test(decoded))response=new Response('Page not found.',{status:404,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+ else if(isCodeRoute(decoded))response=await codeRoute(request,env,decoded);
  else if(!path.startsWith('/api/')&&!['GET','HEAD'].includes(request.method))response=new Response('Method not allowed.',{status:405,headers:{Allow:'GET, HEAD'}});
  else if(path.startsWith('/api/'))response=await api(request.method==='HEAD'?new Request(request,{method:'GET'}):request,env);
  else if(['/feed.xml','/sitemap.xml'].includes(path)){
@@ -32,9 +35,9 @@ export default {async fetch(request,env,ctx){
   if(!/\.(?:js|css|svg|ico|png|jpg|webp|txt|json)$/.test(path))response=new Response('Page not found.',{status:404,headers:{'Content-Type':'text/plain; charset=utf-8'}});
  }
  response=new Response(request.method==='HEAD'?null:response.body,{status:response.status,headers:response.headers});
- response.headers.set('Content-Security-Policy',CSP);
+ if(!response.headers.has('Content-Security-Policy'))response.headers.set('Content-Security-Policy',CSP);
  response.headers.set('X-Content-Type-Options','nosniff');
- response.headers.set('Referrer-Policy','strict-origin-when-cross-origin');
+ if(!response.headers.has('Referrer-Policy'))response.headers.set('Referrer-Policy','strict-origin-when-cross-origin');
  response.headers.set('X-Frame-Options','DENY');
  response.headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
  response.headers.set('X-Request-ID',requestId);

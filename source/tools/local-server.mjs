@@ -3,12 +3,14 @@ import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {spawn} from 'node:child_process';
 import {openDatabase} from './local-db.mjs';
-import worker from '../src/worker.js';
+import {pathToFileURL} from 'node:url';
+const worker = (await import(pathToFileURL(resolve(process.env.REDMONT_ASSETS || 'dist', '_worker.js')))).default;
 
 const db=openDatabase(process.env.REDMONT_LOCAL_DB||'.local/redmont.sqlite');
-const port=+(process.env.PORT||8788),assetRoot=resolve('dist');
+const port=+(process.env.PORT||8788),assetRoot=resolve(process.env.REDMONT_ASSETS || 'dist');
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.ico':'image/x-icon','.json':'application/json','.txt':'text/plain; charset=utf-8'};
-const env={DB:db,GROQ_API_KEY:process.env.GROQ_API_KEY,GROQ_MODEL:process.env.GROQ_MODEL,ASSETS:{async fetch(request){
+const env={DB:db,REDMONT_CODE_KEY:process.env.REDMONT_CODE_KEY,
+ REDMONT_CODE_PASSWORD_HASH:process.env.REDMONT_CODE_PASSWORD_HASH,REDMONT_CODE_RUNNER_HASH:process.env.REDMONT_CODE_RUNNER_HASH,GROQ_API_KEY:process.env.GROQ_API_KEY,GROQ_MODEL:process.env.GROQ_MODEL,ASSETS:{async fetch(request){
  const name=new URL(request.url).pathname;
  if(name.includes('..')||name.includes('\\')||name==='/_worker.js')return new Response('Not found',{status:404});
  const file=resolve(assetRoot,'.'+name);if(!file.startsWith(assetRoot+'/'))return new Response('Not found',{status:404});

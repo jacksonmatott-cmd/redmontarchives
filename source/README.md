@@ -1,3 +1,7 @@
+# Redmont Archives 2.2
+
+The owner code workspace includes encrypted repositories, file and folder uploads, revision history, ZIP export and isolated code execution. [Code workspace setup](docs/CODE-WORKSPACE.md) covers the two Cloudflare secrets and the optional runner.
+
 # Redmont Archives 2.1 update
 
 The complete implemented priority list is in `PRIORITIES-100.md`. It is also available from Help in the site. Run `npm run release` to validate, rebuild and synchronize runtime files for the existing GitHub deployment.
