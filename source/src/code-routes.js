@@ -1,5 +1,5 @@
 import {checkOrigin, fail, HttpError, json, rateLimit, readBody, verifyPassword} from './security.js';
-import {codeConfigured, codeCookie, codeKeys, canEnter, makeEntry, newCodeSession, requireCodeSession, unbase64} from './code-crypto.js';
+import {codeConfiguration, codeCookie, codeKeys, canEnter, makeEntry, newCodeSession, requireCodeSession, unbase64} from './code-crypto.js';
 import {codeSequence} from './code-shortcut.js';
 import {codeAPI, codeNotFound, codePage, codeUI, loginScript, privateResponse} from './code-pages.js';
 import {
@@ -22,20 +22,22 @@ export function isCodeRoute(path) {
 export async function codeRoute(request, env, path) {
   const method = request.method === 'HEAD' ? 'GET' : request.method;
   const isAPI = path.startsWith(codeAPI + '/');
-  if (!codeConfigured(env)) {
+  const config = codeConfiguration(env);
+  if (!config) {
     return path === codeAPI + '/entry' && method === 'POST'
-      ? json({error: 'The owner workspace requires Cloudflare secrets.'}, 503) : codeNotFound();
+      ? json({error: 'Set the REDMONT_CODE_WORKSPACE production secret in Cloudflare Pages.'}, 503) : codeNotFound();
   }
+  const db = env.DB;
   try {
-    const keys = await codeKeys(env.REDMONT_CODE_KEY);
+    const keys = await codeKeys(config.key);
     if (path === codeUI + '/sign-in' || path === codeUI + '/sign-in.js') {
       if (method !== 'GET' || !await canEnter(request, keys)) return codeNotFound();
       return path.endsWith('.js') ? privateResponse(loginScript, 'text/javascript') : codePage(true);
     }
     if (!isAPI) {
       if (method !== 'GET') return codeNotFound();
-      await ensureDatabase(env.DB);
-      await requireCodeSession(request, env);
+      await ensureDatabase(db);
+      await requireCodeSession(request, db, config.passwordHash);
       if (path === codeUI) return codePage(false);
       if (path === codeUI + '/app.js' && appContents) return privateResponse(appContents, 'text/javascript');
       if (path === codeUI + '/ui.css' && styleContents) return privateResponse(styleContents, 'text/css');
@@ -54,7 +56,6 @@ export async function codeRoute(request, env, path) {
       if (action === '/login' && !await canEnter(request, keys)) fail(401, 'Open a fresh owner sign-in from the archive.');
       body = await readBody(request);
     }
-    const db = env.DB;
     await ensureDatabase(db);
     if (action === '/entry' && method === 'POST') {
       if (!Array.isArray(body.keys) || body.keys.length !== codeSequence.length ||
@@ -64,14 +65,14 @@ export async function codeRoute(request, env, path) {
     if (action === '/login' && method === 'POST') {
       await rateLimit(db, request, 'code-owner-login', 8, 900);
       if (body.username !== owner || typeof body.password !== 'string' || body.password.length > 256 ||
-          !await verifyPassword(body.password, env.REDMONT_CODE_PASSWORD_HASH)) fail(401, 'Invalid username or password.');
-      const cookie = await newCodeSession(request, env);
+          !await verifyPassword(body.password, config.passwordHash)) fail(401, 'Invalid username or password.');
+      const cookie = await newCodeSession(request, db, config.passwordHash);
       await codeAudit(db, 'session.sign_in').run();
       return json({ok: true}, 200, {'Set-Cookie': cookie});
     }
     if (action === '/runner' && method === 'POST') return json(await runnerRequest(request, env, keys, body));
 
-    const session = await requireCodeSession(request, env);
+    const session = await requireCodeSession(request, db, config.passwordHash);
     if (action === '/logout' && method === 'POST') {
       await db.batch([
         db.prepare('DELETE FROM ra_code_sessions WHERE token_hash=?').bind(session),

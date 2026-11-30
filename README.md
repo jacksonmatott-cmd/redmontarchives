@@ -1,4 +1,4 @@
-# Redmont Archives 2.2
+# Redmont Archives 2.2.1
 
 This repository updates the existing Cloudflare Pages project for **redmontarchives.com**. Keep the current project, custom domain, DNS records and D1 binding named `DB`.
 
@@ -14,7 +14,7 @@ Validated before this update: 20 automated tests, including automatic legacy dat
 
 ## Owner code workspace
 
-See the [configuration guide](source/docs/CODE-WORKSPACE.md) for enabling this feature on the existing project.
+See the [configuration guide](source/docs/CODE-WORKSPACE.md) to enable it with one production secret.
 
 ## The 100-priority update
 

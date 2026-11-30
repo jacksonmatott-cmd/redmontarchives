@@ -22,6 +22,11 @@ const privateAssets={
 };
 await build({entryPoints:['src/worker.js'],outfile:'dist/_worker.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'eof',define:{'process.env.NODE_ENV':'"production"',...privateAssets}});
 await build({entryPoints:['src/client.js'],outfile:'dist/app.js',bundle:true,format:'iife',platform:'browser',target:'es2022',minify:true,legalComments:'eof'});
+const setupScript=await build({entryPoints:['tools/workspace-secret-page.js'],write:false,bundle:true,
+ format:'iife',platform:'browser',target:'es2022',minify:true});
+const setupTemplate=await readFile('tools/workspace-secret-page.html','utf8');
+await writeFile('tools/Redmont-Workspace-Secret.html',
+ setupTemplate.replace('/* workspace setup script */',()=>setupScript.outputFiles[0].text));
 await writeFile('dist/_routes.json',JSON.stringify({version:1,include:['/*'],exclude:[]},null,2)+'\n');
 await writeFile('dist/robots.txt','User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /edit\nDisallow: /account\n');
 console.log('Built dist: static assets and the complete Pages Worker.');

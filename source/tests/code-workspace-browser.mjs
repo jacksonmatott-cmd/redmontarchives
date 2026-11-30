@@ -5,7 +5,7 @@ import {join} from 'node:path';
 const playwright = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const chromium = playwright.chromium || playwright.default.chromium;
 import {unzipSync} from 'fflate';
-import {hashPassword} from '../src/security.js';
+import {createCodeWorkspaceSecret} from '../src/code-crypto.js';
 
 const password = process.env.REDMONT_TEST_PASSWORD || 'Workspace-test-only-1!';
 const remoteURL = process.env.REDMONT_TEST_URL;
@@ -14,8 +14,7 @@ const scratch = await mkdtemp(join(tmpdir(), 'redmont-workspace-'));
 if (!remoteURL) {
   process.env.PORT = '8791';
   process.env.REDMONT_LOCAL_DB = join(scratch, 'archive.sqlite');
-  process.env.REDMONT_CODE_KEY = '35'.repeat(32);
-  process.env.REDMONT_CODE_PASSWORD_HASH = await hashPassword(password);
+  process.env.REDMONT_CODE_WORKSPACE = await createCodeWorkspaceSecret(password);
   local = await import('../tools/local-server.mjs');
 }
 const base = remoteURL || 'http://127.0.0.1:8791';

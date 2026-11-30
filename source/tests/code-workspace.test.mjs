@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {openDatabase} from '../tools/local-db.mjs';
 import {digest, hashPassword, token} from '../src/security.js';
+import {createCodeWorkspaceSecret} from '../src/code-crypto.js';
 import {codeSequence, watchCodeShortcut} from '../src/code-shortcut.js';
 import {runRedmont} from '../src/redmont-script.js';
 import worker from '../src/worker.js';
@@ -13,13 +14,16 @@ const saveBody = (path, text, baseVersion = 0) => ({
   path, content: Buffer.from(text).toString('base64'), baseVersion, message: 'A private revision message'
 });
 
-async function fixture(t) {
+async function fixture(t, {singleSecret = false} = {}) {
   const db = openDatabase(':memory:', false);
   t.after(() => db.close());
   const runnerToken = token();
+  const credentials = singleSecret
+    ? {REDMONT_CODE_WORKSPACE: await createCodeWorkspaceSecret(password)}
+    : {REDMONT_CODE_KEY: '33'.repeat(32), REDMONT_CODE_PASSWORD_HASH: await hashPassword(password)};
   const env = {
-    DB: db, REDMONT_CODE_KEY: '33'.repeat(32), REDMONT_CODE_PASSWORD_HASH: await hashPassword(password),
-    REDMONT_CODE_RUNNER_HASH: await digest(runnerToken),
+    DB: db, ...credentials,
+    ...(!singleSecret ? {REDMONT_CODE_RUNNER_HASH: await digest(runnerToken)} : {}),
     ASSETS: {fetch: () => new Response('<!doctype html><h1>Redmont Archives</h1>')}
   };
   let entry, session;
@@ -103,6 +107,26 @@ test('the archive stays public and the protected assets require the independent 
   assert.equal((await f.owner('/projects')).status, 401);
   assert.deepEqual(f.db.prepare('SELECT action FROM ra_code_audit ORDER BY id').all().results.map(row => row.action),
     ['session.sign_in', 'session.sign_out']);
+});
+
+test('one production secret unlocks owner login and encrypted repository storage', async t => {
+  const f = await fixture(t, {singleSecret: true});
+  assert.equal(f.env.REDMONT_CODE_KEY, undefined);
+  assert.equal(f.env.REDMONT_CODE_PASSWORD_HASH, undefined);
+  assert.equal(f.env.REDMONT_CODE_WORKSPACE.includes(password), false);
+
+  const invalid = await f.call(api + '/entry', 'POST', {keys: codeSequence}, {},
+    {...f.env, REDMONT_CODE_WORKSPACE: '{"key":"incomplete"}'});
+  assert.equal(invalid.status, 503);
+  assert.match(invalid.data.error, /REDMONT_CODE_WORKSPACE/);
+
+  await f.login();
+  const created = await f.owner('/projects', 'POST', {name: 'Single-secret-repository'});
+  assert.equal(created.status, 201);
+  const stored = f.db.prepare('SELECT label FROM ra_code_projects').first();
+  assert.doesNotMatch(stored.label, /Single-secret-repository/);
+  const projects = await f.owner('/projects');
+  assert.equal(projects.data.projects[0].name, 'Single-secret-repository');
 });
 
 test('repositories and file revisions persist encrypted, preserve binary data and reject stale saves', async t => {

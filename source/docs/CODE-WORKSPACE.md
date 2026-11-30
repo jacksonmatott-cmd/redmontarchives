@@ -4,16 +4,15 @@ The owner workspace keeps repositories, file paths, file contents, revision mess
 
 ## Enable the workspace on the existing Pages project
 
-Use the existing **redmontarchives** Pages project and its **DB** binding. In **Settings → Variables and Secrets**, add the following production secrets as encrypted values. Run the helper commands from the editable source folder with Node.js installed. They work without npm install.
+Use the existing **redmontarchives** Pages project and its **DB** binding.
 
-| Cloudflare secret | Where to get the value |
-| --- | --- |
-| `REDMONT_CODE_KEY` | Run `node tools/workspace-secrets.mjs key` once. Save a private copy of the result. |
-| `REDMONT_CODE_PASSWORD_HASH` | Run `node tools/workspace-secrets.mjs password` and enter the intended owner password at the hidden prompt. Paste the resulting verifier. |
+1. Download [Redmont-Workspace-Secret.html](../tools/Redmont-Workspace-Secret.html) and open it locally. Enter the workspace password, select **Create value**, and copy the result.
+2. In the Cloudflare project, open **Settings → Variables and Secrets** for **Production**. Add one secret named `REDMONT_CODE_WORKSPACE` and paste the result as its encrypted value.
+3. Save the secret and redeploy the latest production version.
 
-The repository key unlocks existing data. Keep the same key during deploys and password changes. To change the password, generate and replace only `REDMONT_CODE_PASSWORD_HASH`. That invalidates existing workspace sessions.
+From the source folder, `node tools/workspace-secrets.mjs bundle` also creates the value at a hidden password prompt. Keep a private copy of the value. To change the password, run `node tools/workspace-secrets.mjs password` and replace only the `passwordHash` field in the saved JSON. Keep the same `key` field so existing repositories can still be decrypted. Replacing the password verifier invalidates old workspace sessions.
 
-Deploy using your existing Git-connected Pages project or the prebuilt upload package. To open the workspace, click an empty part of the archive page and use the number pad to enter **0 → 1 → 1 → 3 → 1 → 4** within 30 seconds. Sign in as **kaelzvx** with the workspace password. The workspace sign-in has a two-minute entry window.
+To open the workspace, click an empty part of the archive page and use the number pad to enter **0 → 1 → 1 → 3 → 1 → 4** within 30 seconds. Sign in as **kaelzvx** with the workspace password. The workspace sign-in has a two-minute entry window.
 
 ## Repositories and runs
 

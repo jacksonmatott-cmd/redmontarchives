@@ -1,13 +1,30 @@
-import {digest, fail, token} from './security.js';
+import {digest, fail, hashPassword, token} from './security.js';
 
 const utf8 = new TextEncoder();
 const text = new TextDecoder();
 const keyPattern = /^[\da-f]{64}$/i;
 const hashPattern = /^pbkdf2\$sha256\$100000\$[A-Za-z0-9+/]{22}==\$[A-Za-z0-9+/]{43}=$/;
 
-export function codeConfigured(env) {
-  return Boolean(env.DB && keyPattern.test(env.REDMONT_CODE_KEY || '') &&
-    hashPattern.test(env.REDMONT_CODE_PASSWORD_HASH || ''));
+export function codeConfiguration(env) {
+  if (!env.DB) return null;
+  let key = env.REDMONT_CODE_KEY;
+  let passwordHash = env.REDMONT_CODE_PASSWORD_HASH;
+  if (env.REDMONT_CODE_WORKSPACE !== undefined) {
+    try {
+      const secret = JSON.parse(env.REDMONT_CODE_WORKSPACE);
+      ({key, passwordHash} = secret);
+    } catch {
+      return null;
+    }
+  }
+  return typeof key === 'string' && keyPattern.test(key) &&
+    typeof passwordHash === 'string' && hashPattern.test(passwordHash) ? {key, passwordHash} : null;
+}
+
+export async function createCodeWorkspaceSecret(password) {
+  const key = Array.from(crypto.getRandomValues(new Uint8Array(32)),
+    byte => byte.toString(16).padStart(2, '0')).join('');
+  return JSON.stringify({key, passwordHash: await hashPassword(password)});
 }
 
 export function base64(bytes) {
@@ -95,30 +112,30 @@ export async function canEnter(request, keys) {
     equal(signature, await sign(keys, 'entry:' + expires + '.' + nonce));
 }
 
-export async function codeSessionHash(request, env) {
+async function codeSessionHash(request, passwordHash) {
   const raw = readCodeCookie(request, 'redmont_code_session');
   if (!/^[A-Za-z0-9_-]{43}$/.test(raw)) return null;
-  return sessionDigest(raw, env);
+  return sessionDigest(raw, passwordHash);
 }
 
-function sessionDigest(raw, env) {
-  return digest(raw + ':' + env.REDMONT_CODE_PASSWORD_HASH);
+function sessionDigest(raw, passwordHash) {
+  return digest(raw + ':' + passwordHash);
 }
 
-export async function newCodeSession(request, env) {
+export async function newCodeSession(request, db, passwordHash) {
   const raw = token();
   const lifetime = 4 * 60 * 60;
-  await env.DB.batch([
-    env.DB.prepare('DELETE FROM ra_code_sessions WHERE expires_at<=?').bind(Date.now()),
-    env.DB.prepare('INSERT INTO ra_code_sessions(token_hash,expires_at) VALUES(?,?)')
-      .bind(await sessionDigest(raw, env), Date.now() + lifetime * 1000)
+  await db.batch([
+    db.prepare('DELETE FROM ra_code_sessions WHERE expires_at<=?').bind(Date.now()),
+    db.prepare('INSERT INTO ra_code_sessions(token_hash,expires_at) VALUES(?,?)')
+      .bind(await sessionDigest(raw, passwordHash), Date.now() + lifetime * 1000)
   ]);
   return codeCookie(request, 'redmont_code_session', raw, lifetime);
 }
 
-export async function requireCodeSession(request, env) {
-  const hash = await codeSessionHash(request, env);
-  if (!hash || !await env.DB.prepare('SELECT 1 FROM ra_code_sessions WHERE token_hash=? AND expires_at>?')
+export async function requireCodeSession(request, db, passwordHash) {
+  const hash = await codeSessionHash(request, passwordHash);
+  if (!hash || !await db.prepare('SELECT 1 FROM ra_code_sessions WHERE token_hash=? AND expires_at>?')
     .bind(hash, Date.now()).first()) fail(401, 'Open the owner sign-in from the archive to continue.');
   return hash;
 }

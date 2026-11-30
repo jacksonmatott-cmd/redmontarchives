@@ -1,4 +1,4 @@
-REDMONT ARCHIVES 2.2 - FINISHED CLOUDFLARE UPLOAD
+REDMONT ARCHIVES 2.2.1 - FINISHED CLOUDFLARE UPLOAD
 
 DIRECT UPLOAD PROJECT
 Upload Redmont-Archives-Cloudflare-Upload.zip to Cloudflare Pages and deploy.
@@ -20,4 +20,4 @@ format. No separate npm install/build or SQL commands are required of you.
 
 OWNER WORKSPACE
 See docs/CODE-WORKSPACE.md in Redmont-Archives-2.0-Complete.zip for the
-encrypted Pages settings and optional multi-language runner.
+single encrypted Pages setting and optional multi-language runner.
