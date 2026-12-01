@@ -12,7 +12,7 @@ Use the existing **redmontarchives** Pages project and its **DB** binding.
 
 From the source folder, `node tools/workspace-secrets.mjs bundle` also creates the value at a hidden password prompt. Keep a private copy of the value. To change the password, run `node tools/workspace-secrets.mjs password` and replace only the `passwordHash` field in the saved JSON. Keep the same `key` field so existing repositories can still be decrypted. Replacing the password verifier invalidates old workspace sessions.
 
-To open the workspace, click an empty part of the archive page and use the number pad to enter **0 → 1 → 1 → 3 → 1 → 4** within 30 seconds. Sign in as **kaelzvx** with the workspace password. The workspace sign-in has a two-minute entry window.
+To open the workspace, click an empty part of the archive page and use the number pad to enter **0 → 1 → 1 → 3 → 1 → 4** within 30 seconds. Sign in as **kaelzvx** with the workspace password. The workspace sign-in has a two-minute entry window. ArcLink Developer Central opens after sign-in. Choose Repositories to edit code, or open HOMM3 Cloudflare and LiteOS in embedded views. HOMM3 uses its existing game account. LiteOS stores its embedded desktop data in the browser's storage partition for Redmont.
 
 ## Repositories and runs
 

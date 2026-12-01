@@ -41,6 +41,9 @@ try {
   await page.getByLabel('Username', {exact: true}).fill('kaelzvx');
   await page.getByLabel('Password', {exact: true}).fill(password);
   await page.getByRole('button', {name: 'Sign in', exact: true}).click();
+  await page.getByRole('heading', {name: 'ArcLink Developer Central'}).waitFor();
+  assert.equal(await page.getByRole('navigation', {name: 'Developer Central apps'}).getByRole('link').count(),3);
+  await page.getByRole('link', {name: /Repositories/}).click();
   await page.getByRole('heading', {name: 'Repositories'}).waitFor();
   assert.equal((await page.request.get(base + '/code-workspace/runtime.js')).status(), 200);
 

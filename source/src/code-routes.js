@@ -8,6 +8,7 @@ import {
 } from './code-projects.js';
 import {getRun, queueRun, runnerRequest, runnerStatus} from './code-jobs.js';
 import {ensureDatabase} from './schema.js';
+import {developerCentralRoute} from './code-portal.js';
 
 const owner = 'kaelzvx';
 const runtimeCSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'";
@@ -45,7 +46,7 @@ export async function codeRoute(request, env, path) {
         const source = new Blob([unbase64(runtimeContents)]).stream().pipeThrough(new DecompressionStream('gzip'));
         return privateResponse(source, 'text/javascript', 200, {'Content-Security-Policy': runtimeCSP});
       }
-      return codeNotFound();
+      return developerCentralRoute(path) || codeNotFound();
     }
 
     if (!['GET', 'POST', 'DELETE'].includes(method)) fail(405, 'Method not allowed.');

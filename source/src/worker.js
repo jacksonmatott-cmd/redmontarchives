@@ -3,12 +3,12 @@ import {ensureDatabase} from './schema.js';
 import {publicIndex} from './extended-api.js';
 import {escapeHTML} from './content.js';
 import {codeRoute,isCodeRoute} from './code-routes.js';
+import {archiveCSP,archivePermissions} from './response-policy.js';
 
 const aliases={
  '/index.html':'/','/login.html':'/login','/register.html':'/register','/signup.html':'/register','/signup':'/register',
  '/account.html':'/account','/organizations.html':'/organizations','/create-organization.html':'/create-organization','/create-page.html':'/create-page'
 };
-const CSP="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const front=/^\/(?:$|library$|settings$|help$|status$|login$|register$|account$|reset-password$|forgot-password$|create-organization$|create-page$|edit$|search$|organizations(?:\/[^/]+(?:\/[^/]+)?)?$|records\/\d+$|archive\/[^/]+$)/;
 export default {async fetch(request,env,ctx){
  const requestId=crypto.randomUUID(),url=new URL(request.url),path=url.pathname.replace(/\/$/,'')||'/';let response,decoded;
@@ -35,11 +35,11 @@ export default {async fetch(request,env,ctx){
   if(!/\.(?:js|css|svg|ico|png|jpg|webp|txt|json)$/.test(path))response=new Response('Page not found.',{status:404,headers:{'Content-Type':'text/plain; charset=utf-8'}});
  }
  response=new Response(request.method==='HEAD'?null:response.body,{status:response.status,headers:response.headers});
- if(!response.headers.has('Content-Security-Policy'))response.headers.set('Content-Security-Policy',CSP);
+ if(!response.headers.has('Content-Security-Policy'))response.headers.set('Content-Security-Policy',archiveCSP);
  response.headers.set('X-Content-Type-Options','nosniff');
  if(!response.headers.has('Referrer-Policy'))response.headers.set('Referrer-Policy','strict-origin-when-cross-origin');
  response.headers.set('X-Frame-Options','DENY');
- response.headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+ if(!response.headers.has('Permissions-Policy'))response.headers.set('Permissions-Policy',archivePermissions);
  response.headers.set('X-Request-ID',requestId);
  return response;
 }};

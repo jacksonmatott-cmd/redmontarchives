@@ -1,6 +1,7 @@
 import {VERSION} from './version.js';
 
 export const codeUI = '/code-workspace';
+export const codeHub = codeUI + '/central';
 export const codeAPI = '/api/code-workspace';
 const privateHeaders = {
   'Cache-Control': 'no-store',
@@ -35,7 +36,7 @@ form.addEventListener('submit', async event => {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
     form.reset();
-    location.replace('${codeUI}');
+    location.replace('${codeHub}');
   } catch (failure) {
     error.textContent = failure.message || 'Unable to sign in. Try again.';
     submit.disabled = false;
@@ -53,6 +54,7 @@ export function codePage(signIn) {
       <div class="auth-card">
         <a class="brand" href="/"><img src="/logo.svg" width="38" height="38" alt="">Redmont Archives</a>
         <h1>Owner sign-in</h1>
+        <p>ArcLink Developer Central</p>
         <form>
           <label>Username<input name="username" autocomplete="username" required maxlength="30"></label>
           <label>Password<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label>
@@ -63,7 +65,7 @@ export function codePage(signIn) {
     </main>` : `
     <a class="skip" href="#workspace">Skip to workspace</a>
     <header class="top">
-      <a href="/" class="brand"><img src="/logo.svg" width="32" height="32" alt="">Redmont <span>Archives</span></a>
+      <a href="${codeHub}" class="brand"><img src="/logo.svg" width="32" height="32" alt="">ArcLink <span>Developer Central</span></a>
       <span class="product">Code workspace</span>
       <button id="logout" class="quiet" type="button">Sign out</button>
     </header>

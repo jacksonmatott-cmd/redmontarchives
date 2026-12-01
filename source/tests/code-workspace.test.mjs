@@ -109,6 +109,30 @@ test('the archive stays public and the protected assets require the independent 
     ['session.sign_in', 'session.sign_out']);
 });
 
+test('ArcLink Developer Central gates its three options and isolates only the HOMM3 frame',async t=>{
+  const f=await fixture(t,{singleSecret:true});
+  const hub=ui+'/central';
+  for(const path of [hub,hub+'/homm3',hub+'/liteos',hub+'/session.js']){
+    assert.equal((await f.call(path)).status,404);
+  }
+  await f.login();
+  const headers={Cookie:f.session()};
+  const menu=await f.call(hub,'GET',undefined,headers);
+  assert.equal(menu.status,200);
+  assert.match(menu.data,/ArcLink <span>Developer Central<\/span>/);
+  for(const name of ['Repositories','HOMM3 Cloudflare','LiteOS'])assert.match(menu.data,new RegExp(name));
+  assert.equal(menu.headers.get('cache-control'),'no-store');
+  const game=await f.call(hub+'/homm3','GET',undefined,headers);
+  assert.equal(game.headers.get('cross-origin-opener-policy'),'same-origin');
+  assert.equal(game.headers.get('cross-origin-embedder-policy'),'require-corp');
+  assert.match(game.headers.get('permissions-policy'),/cross-origin-isolated=\(self "https:\/\/homm3cf\.jacksonmatott\.workers\.dev"\)/);
+  assert.match(game.data,/homm3cf\.jacksonmatott\.workers\.dev\/arclink-embed/);
+  const desktop=await f.call(hub+'/liteos','GET',undefined,headers);
+  assert.equal(desktop.headers.get('cross-origin-embedder-policy'),null);
+  assert.match(desktop.headers.get('content-security-policy'),/frame-src https:\/\/liteos\.jacksonmatott\.workers\.dev/);
+  assert.match(desktop.data,/liteos\.jacksonmatott\.workers\.dev\/arclink-embed/);
+});
+
 test('one production secret unlocks owner login and encrypted repository storage', async t => {
   const f = await fixture(t, {singleSecret: true});
   assert.equal(f.env.REDMONT_CODE_KEY, undefined);

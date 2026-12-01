@@ -18,7 +18,8 @@ const privateBundles=await Promise.all(['src/code-client.js','src/code-runtime.j
 const privateAssets={
  __CODE_APP__:JSON.stringify(privateBundles[0].outputFiles[0].text),
  __CODE_RUNTIME__:JSON.stringify(gzipSync(privateBundles[1].outputFiles[0].contents,{level:9}).toString('base64')),
- __CODE_STYLES__:JSON.stringify(await readFile('src/code-ui.css','utf8'))
+ __CODE_STYLES__:JSON.stringify(await readFile('src/code-ui.css','utf8')),
+ __CODE_PORTAL_STYLES__:JSON.stringify(await readFile('src/code-portal.css','utf8'))
 };
 await build({entryPoints:['src/worker.js'],outfile:'dist/_worker.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'eof',define:{'process.env.NODE_ENV':'"production"',...privateAssets}});
 await build({entryPoints:['src/client.js'],outfile:'dist/app.js',bundle:true,format:'iife',platform:'browser',target:'es2022',minify:true,legalComments:'eof'});

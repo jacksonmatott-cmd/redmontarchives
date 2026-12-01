@@ -1,5 +1,5 @@
 {
-  "version": "2.2.1",
+  "version": "2.3.0",
   "files": [
     {
       "name": "404.html",
@@ -11,7 +11,7 @@
     },
     {
       "name": "UPLOAD-README.txt",
-      "sha256": "841c41ba31ac81ad5fe53622894e8ed8f90517d21a95fe9ca6891a27f987f6b6"
+      "sha256": "93a9be186eecb4777f34ea519f3e42252b89ac013dbc6de80ebbd974ca8e1f43"
     },
     {
       "name": "_routes.json",
@@ -19,7 +19,7 @@
     },
     {
       "name": "_worker.js",
-      "sha256": "ccc8832bddec2a2603fe519e86c77152f9b4856521862acbcf4d6492f9ddd44a"
+      "sha256": "d41c6417558fbab6f4f4257f925db90071446251e92104e98e86fd4538619b17"
     },
     {
       "name": "app.js",
@@ -35,7 +35,7 @@
     },
     {
       "name": "index.html",
-      "sha256": "2019a306a35b6953d35bc991c8d62883953a400bb3c934f38f1184a2b9a975ac"
+      "sha256": "885e1671797649be779370e561a16287e8f87cd54c88cb74cf5b929444d4dc36"
     },
     {
       "name": "logo.svg",
