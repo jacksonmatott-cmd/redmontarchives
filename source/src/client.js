@@ -1,6 +1,8 @@
 import {mountEditor,safeHTML} from './editor.js';
 import {enhance,workspace,advancedSearch} from './workspace.js';
 import {codeSequence,watchCodeShortcut} from './code-shortcut.js';
+import {aiPrivacyPolicy} from './assistant-policy.js';
+import {promptHistoryPage} from './assistant-ui.js';
 
 const main=document.getElementById('main');
 const CATEGORIES=['Government','Legislation','Business','Elections','People','Events','Organizations','Other Records'];
@@ -107,13 +109,6 @@ async function account(){
  document.getElementById('change-password').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,data=Object.fromEntries(new FormData(form));if(data.password!==data.confirm){form.querySelector('.form-error').textContent='Passwords do not match.';return;}try{await send('/api/change-password',data);form.reset();toast('Password changed. Other sessions have been signed out.');}catch(e){form.querySelector('.form-error').textContent=e.message;}};
  if(user.archive_admin){let state='',offset=0;const load=async()=>{const result=await api('/api/documents?kind=record&manage=1&limit=15&offset='+offset+(state?'&status='+state:''));document.getElementById('admin-records').innerHTML=result.documents.length?result.documents.map(d=>row(d,true)).join(''):'<div class="empty">No records in this view.</div>';paginate(document.getElementById('admin-pagination'),result,n=>{offset=n;return load();});};await load();document.querySelectorAll('[data-state]').forEach(btn=>btn.onclick=()=>{state=btn.dataset.state;offset=0;document.querySelectorAll('[data-state]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));load().catch(e=>toast(e.message));});await auditList(document.getElementById('archive-audit'),'/api/audit');}
 }
-async function searchPage(){
- const q=url.searchParams.get('q')||'',org=url.searchParams.get('organization');title('Search results');
- page(`<div class="eyebrow">Search the record</div><h1>${org?'Organization search':'Search the archive'}</h1>${searchForm('Search the archive…',q)}<div class="tabs"><button id="ask-ai" class="secondary" ${!q?'disabled':''}>Ask the archive assistant</button></div><div id="answer"></div><div class="section-heading top-gap"><h2>Matching records</h2><span id="search-count" class="result-count"></span></div><div id="search-results" class="document-list"></div>`);
- wireSearch(main.querySelector('form'),org);
- if(q){const data=await api('/api/search?q='+encodeURIComponent(q)+(org?'&organization='+encodeURIComponent(org):''));document.getElementById('search-count').textContent=data.results.length+' matches';document.getElementById('search-results').innerHTML=data.results.length?data.results.map(d=>row(d)).join(''):'<div class="empty">No published records match. Try a name, title, or shorter phrase.</div>';}
- document.getElementById('ask-ai').onclick=async e=>{const button=e.currentTarget,host=document.getElementById('answer');button.disabled=true;host.innerHTML='<div class="panel"><p role="status">Checking published archive sources…</p></div>';try{const data=await send('/api/ask',{question:q,organization:org});host.innerHTML=`<section class="panel"><div class="eyebrow">${data.mode==='ai'?'Archive assistant · Check the cited sources':'Matching archive passages'}</div><p class="answer-text">${esc(data.answer)}</p>${sourceList(data.sources)}</section>`;}catch(e){host.innerHTML=errorMessage(e);}finally{button.disabled=false;}};
-}
 async function editDocument(){
  if(!requireLogin())return;
  const kind=path==='/create-page'?'page':url.searchParams.get('kind')||'record',id=url.searchParams.get('id');
@@ -169,7 +164,7 @@ async function start(){
  try{
   const session=await api('/api/me');user=session.user;window.redmontUser=user;
   if(user)document.getElementById('account-nav').innerHTML=`<a class="button small secondary" href="/account">${esc(user.username)}</a>`;
- }catch(e){if(!['/','/login','/register','/reset-password'].includes(path)){page(errorMessage(e));return;}}
+ }catch(e){if(!['/','/login','/register','/reset-password','/ai-privacy'].includes(path)){page(errorMessage(e));return;}}
  try{
   if(path==='/')return await home();
   if(path==='/login')return await auth('login');
@@ -179,6 +174,8 @@ async function start(){
   if(path==='/organizations')return await listOrganizations();
   if(path==='/create-organization')return await createOrganization();
   if(path==='/create-page'||path==='/edit')return await editDocument();
+  if(path==='/ai-privacy'){title('AI privacy policy');return page(aiPrivacyPolicy);}
+  if(path==='/ai-history'){if(!requireLogin())return;title('Your AI history');return await promptHistoryPage({api,send,esc,page});}
   if(path==='/search')return await advancedSearch({api,send,page,esc,row,wireSearch,searchForm,sourceList,title,url});
   if(['/library','/settings','/help','/status'].includes(path))return await workspace({api,send,page,esc,row,title,path,user});
   let match=path.match(/^\/archive\/([^/]+)$/);if(match)return await archive(decodeURIComponent(match[1]));

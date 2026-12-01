@@ -1,4 +1,4 @@
-import {checkOrigin, fail, HttpError, json, rateLimit, readBody, verifyPassword} from './security.js';
+import {archiveOwner, checkOrigin, fail, HttpError, json, rateLimit, readBody, verifyPassword} from './security.js';
 import {codeConfiguration, codeCookie, codeKeys, canEnter, makeEntry, newCodeSession, requireCodeSession, unbase64} from './code-crypto.js';
 import {codeSequence} from './code-shortcut.js';
 import {codeAPI, codeNotFound, codePage, codeUI, loginScript, privateResponse} from './code-pages.js';
@@ -9,8 +9,8 @@ import {
 import {getRun, queueRun, runnerRequest, runnerStatus} from './code-jobs.js';
 import {ensureDatabase} from './schema.js';
 import {developerCentralRoute} from './code-portal.js';
+import {adminAPI} from './admin-api.js';
 
-const owner = 'kaelzvx';
 const runtimeCSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'";
 const appContents = typeof __CODE_APP__ === 'string' ? __CODE_APP__ : '';
 const styleContents = typeof __CODE_STYLES__ === 'string' ? __CODE_STYLES__ : '';
@@ -65,7 +65,7 @@ export async function codeRoute(request, env, path) {
     }
     if (action === '/login' && method === 'POST') {
       await rateLimit(db, request, 'code-owner-login', 8, 900);
-      if (body.username !== owner || typeof body.password !== 'string' || body.password.length > 256 ||
+      if (body.username !== archiveOwner || typeof body.password !== 'string' || body.password.length > 256 ||
           !await verifyPassword(body.password, config.passwordHash)) fail(401, 'Invalid username or password.');
       const cookie = await newCodeSession(request, db, config.passwordHash);
       await codeAudit(db, 'session.sign_in').run();
@@ -74,6 +74,7 @@ export async function codeRoute(request, env, path) {
     if (action === '/runner' && method === 'POST') return json(await runnerRequest(request, env, keys, body));
 
     const session = await requireCodeSession(request, db, config.passwordHash);
+    if (action.startsWith('/admin/')) return await adminAPI(env, method, action.slice('/admin'.length), body, new URL(request.url).searchParams);
     if (action === '/logout' && method === 'POST') {
       await db.batch([
         db.prepare('DELETE FROM ra_code_sessions WHERE token_hash=?').bind(session),

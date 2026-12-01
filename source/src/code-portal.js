@@ -3,6 +3,9 @@ import {archiveCSP, archivePermissions} from './response-policy.js';
 import {VERSION} from './version.js';
 
 const styles = typeof __CODE_PORTAL_STYLES__ === 'string' ? __CODE_PORTAL_STYLES__ : '';
+const adminApp = typeof __CODE_ADMIN_APP__ === 'string' ? __CODE_ADMIN_APP__ : '';
+const adminStyles = typeof __CODE_ADMIN_STYLES__ === 'string' ? __CODE_ADMIN_STYLES__ : '';
+const adminPath = codeHub + '/admin';
 const applications = [
   {
     id: 'repositories',
@@ -53,19 +56,21 @@ const visuals = {
   liteos: '<div class="os-window"><span></span><span></span><span></span><span></span></div><div class="os-dock"></div>'
 };
 
-function shell(title, body, frame = false) {
+function shell(title, body, {frame = false, head = ''} = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>${title}</title><link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="${codeHub}/styles.css?v=${VERSION}">
 <script type="module" src="${codeHub}/session.js?v=${VERSION}"></script>
+${head}
 </head><body class="${frame ? 'frame-shell' : 'portal-shell'}">${body}<p id="portal-status" role="status"></p></body></html>`;
 }
 
 function menuPage() {
   return shell('ArcLink Developer Central', `
-    <header class="portal-top">
+    <header class="portal-top menu-top">
       <a href="/" class="archive-link"><img src="/logo.svg" width="28" height="28" alt="">Redmont Archives</a>
+      <a href="${adminPath}" class="admin-link">Admin tools</a>
       ${signOut}
     </header>
     <main class="portal-main">
@@ -102,14 +107,44 @@ function framePage(app) {
       <iframe title="${app.title}" src="${app.origin}/arclink-embed" allow="${allow}" allowfullscreen
         sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-modals allow-pointer-lock"
         referrerpolicy="no-referrer"></iframe>
-    </main>`, true);
+    </main>`, {frame: true});
   return privateResponse(body, 'text/html', 200, headers);
+}
+
+function adminPage() {
+  return shell('Archive Administration | ArcLink Developer Central', `
+    <header class="portal-top">
+      <a href="${codeHub}" class="archive-link">← Developer Central</a>
+      ${signOut}
+    </header>
+    <main class="admin-main">
+      <h1>Archive Administration</h1>
+      <nav id="admin-nav" aria-label="Admin tools">
+        <button type="button" data-view="overview" aria-current="page">Overview</button>
+        <button type="button" data-view="prompts">AI prompts</button>
+        <button type="button" data-view="accounts">Accounts</button>
+        <button type="button" data-view="records">Records</button>
+        <button type="button" data-view="corrections">Corrections</button>
+        <button type="button" data-view="audit">Audit log</button>
+      </nav>
+      <p id="admin-feedback" role="status"></p>
+      <section id="admin-content" aria-label="Admin workspace" aria-busy="true"><p>Opening admin tools…</p></section>
+      <dialog id="admin-detail" aria-labelledby="admin-detail-title">
+        <div class="detail-heading"><h2 id="admin-detail-title"></h2><form method="dialog"><button>Close</button></form></div>
+        <div id="admin-detail-body"></div>
+      </dialog>
+    </main>`, {head: `
+      <link rel="stylesheet" href="${adminPath}/styles.css?v=${VERSION}">
+      <script type="module" src="${adminPath}/app.js?v=${VERSION}"></script>`});
 }
 
 export function developerCentralRoute(path) {
   if (path === codeHub) return privateResponse(menuPage(), 'text/html');
   if (path === codeHub + '/styles.css' && styles) return privateResponse(styles, 'text/css');
   if (path === codeHub + '/session.js') return privateResponse(portalScript, 'text/javascript');
+  if (path === adminPath) return privateResponse(adminPage(), 'text/html');
+  if (path === adminPath + '/app.js' && adminApp) return privateResponse(adminApp, 'text/javascript');
+  if (path === adminPath + '/styles.css' && adminStyles) return privateResponse(adminStyles, 'text/css');
   const app = applications.find(item => item.origin && item.href === path);
   return app ? framePage(app) : null;
 }

@@ -1,4 +1,8 @@
-# Redmont Archives 2.3
+# Redmont Archives 2.4
+
+Open **Admin tools** from ArcLink Developer Central using the owner workspace sign-in. This console handles AI prompt review, account access, session revocation, assistant settings, correction reports, and main archive publishing. Owner actions and individual prompt reads are audited.
+
+Archive search is public. The assistant requires an archive account and keeps new questions encrypted for a 30-day active history. The prompt form links to the AI privacy policy, and users can view or delete their own history. Keep the workspace encryption key when deploying updates so past prompts and repositories remain readable.
 
 The owner code workspace includes encrypted repositories, file and folder uploads, revision history, ZIP export and isolated code execution. [Code workspace setup](docs/CODE-WORKSPACE.md) covers the single Cloudflare secret for repositories and the optional runner.
 
@@ -18,7 +22,7 @@ For the existing **Git-connected `redmontarchives` project**, extract the ZIP an
 
 Keep your existing D1 database attached with the binding name **`DB`**. The site automatically applies missing database upgrades on first API access. Existing accounts, passwords, sessions, owners, IDs and content are retained. A completely new Pages project requires selecting its D1 binding once; an upload cannot choose an account-owned database by itself.
 
-Optional encrypted `GROQ_API_KEY` and `GROQ_MODEL` runtime settings continue to work. Without a provider key, search and archive answers still return matching published passages with source links.
+Optional `GROQ_API_KEY` and `GROQ_MODEL` runtime settings enable model answers. The assistant returns matching published passages with source links in excerpts-only mode or when no provider key is configured.
 
 ## Included features
 

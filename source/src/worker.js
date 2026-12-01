@@ -9,7 +9,7 @@ const aliases={
  '/index.html':'/','/login.html':'/login','/register.html':'/register','/signup.html':'/register','/signup':'/register',
  '/account.html':'/account','/organizations.html':'/organizations','/create-organization.html':'/create-organization','/create-page.html':'/create-page'
 };
-const front=/^\/(?:$|library$|settings$|help$|status$|login$|register$|account$|reset-password$|forgot-password$|create-organization$|create-page$|edit$|search$|organizations(?:\/[^/]+(?:\/[^/]+)?)?$|records\/\d+$|archive\/[^/]+$)/;
+const front=/^\/(?:$|library$|settings$|help$|status$|login$|register$|account$|reset-password$|forgot-password$|create-organization$|create-page$|edit$|search$|ai-privacy$|ai-history$|organizations(?:\/[^/]+(?:\/[^/]+)?)?$|records\/\d+$|archive\/[^/]+$)/;
 export default {async fetch(request,env,ctx){
  const requestId=crypto.randomUUID(),url=new URL(request.url),path=url.pathname.replace(/\/$/,'')||'/';let response,decoded;
  try{decoded=decodeURIComponent(path);}catch{return new Response('Invalid URL encoding.',{status:400,headers:{'X-Request-ID':requestId}});}

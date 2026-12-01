@@ -1,7 +1,8 @@
 import {json,fail,requireUser,isAdmin,readBody,checkOrigin,currentUser,rateLimit,HttpError} from './security.js';
 import {authRoute} from './auth.js';
 import {organization,orgRole,requireDocument,publicDocument,saveDocument,documentList,rawDocument} from './documents.js';
-import {search,ask} from './search.js';
+import {search} from './search.js';
+import {assistantAccess, ownPromptHistory, submitPrompt} from './assistant.js';
 import {CATEGORIES,cleanContent,parseSources} from './content.js';
 import {ensureDatabase} from './schema.js';
 import {VERSION} from './version.js';
@@ -28,7 +29,12 @@ export async function api(request,env){
    await db.prepare('SELECT 1 FROM ra_document_state LIMIT 1').all();return json({ok:true,version:VERSION,database:'ready'});
   }
   if(path==='/api/categories'&&method==='GET')return json({categories:CATEGORIES});
-  if(path==='/api/ai-access'&&method==='GET')return json({allowed:true,authenticated:Boolean(user),mode:env.GROQ_API_KEY?'ai':'archive-excerpts'});
+  if(path==='/api/ai-access'&&method==='GET'){
+   const {status,...access}=await assistantAccess(env,user);
+   return json({...access,authenticated:Boolean(user)});
+  }
+  const history=path.match(/^\/api\/ai-history(?:\/([^/]+))?$/);
+  if(history)return await ownPromptHistory(request,env,url,user,history[1]);
   if(path==='/api/organizations'&&method==='GET'){
    const mine=url.searchParams.get('mine')==='1';if(mine)requireUser(user);
    return json({success:true,organizations:await orgList(db,user,mine)});
@@ -137,10 +143,11 @@ export async function api(request,env){
    return json({query:url.searchParams.get('q')||'',organization:org,results:all.slice(offset,offset+limit),total:all.length,offset,limit});
   }
   if((path==='/api/ask'||path==='/api/organization-ai')&&method==='POST'){
+   requireUser(user);
    let org=null;const key=body.organization||body.organizationSlug;
    if(key){org=await organization(db,key);if(!org||org.deleted)fail(404,'Organization not found.');}
    if(path==='/api/organization-ai'&&!org)fail(400,'Select an organization.');
-   return await ask(request,env,body,org);
+   return await submitPrompt(request,env,user,body,org);
   }
   if(path==='/api/organization-manage'&&method==='POST'){
    const org=await organization(db,body.organizationId);await ownerOnly(db,user,org);

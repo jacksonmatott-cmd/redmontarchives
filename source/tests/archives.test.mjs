@@ -6,6 +6,7 @@ import worker from '../src/worker.js';
 import {hashPassword,digest,sessionFor} from '../src/security.js';
 import {cleanContent,plainText} from '../src/content.js';
 import {saveDocument,rawDocument} from '../src/documents.js';
+import {assistantNoticeVersion} from '../src/assistant-policy.js';
 
 async function fixture(){
  const db=openDatabase();
@@ -19,7 +20,8 @@ async function fixture(){
  const org=db.prepare('SELECT * FROM organizations').first();
  db.prepare("INSERT INTO ra_org_roles(organization_id,user_id,role) VALUES(?,?,'editor')").bind(org.id,users.editor.id).run();
  db.prepare("INSERT INTO ra_org_roles(organization_id,user_id,role) VALUES(?,?,'viewer')").bind(org.id,users.viewer.id).run();
- const env={DB:db,ASSETS:{fetch:async()=>new Response(readFileSync(new URL('../public/index.html',import.meta.url)),{headers:{'Content-Type':'text/html'}})}};
+ const env={DB:db,REDMONT_CODE_KEY:'35'.repeat(32),REDMONT_CODE_PASSWORD_HASH:await hashPassword(password),
+  ASSETS:{fetch:async()=>new Response(readFileSync(new URL('../public/index.html',import.meta.url)),{headers:{'Content-Type':'text/html'}})}};
  let ipCounter=1;
  async function call(path,{method='GET',body,user,cookie,origin,ip,headers={}}={}){
   if(user){const raw='test-token-'+user.id;db.prepare('INSERT OR IGNORE INTO sessions(user_id,session_token_hash,expires_at) VALUES(?,?,?)').bind(user.id,await digest(raw),'2099-01-01T00:00:00Z').run();cookie='redmont_session='+raw;}
@@ -81,15 +83,15 @@ test('drafts and archived organizations never leak through public APIs, search, 
  await saveDocument(f.db,f.users.owner,'page',page(f.org,{title:'Zebratoken published history',content:'<p>Zebratoken public facts.</p>'}));
  await saveDocument(f.db,f.users.owner,'page',page(f.org,{title:'Secrettoken private draft',slug:'secret',status:'draft',content:'<p>Secrettoken must stay private.</p>'}));
  assert.equal((await f.call('/api/search?q=Secrettoken')).data.results.length,0);
- assert.equal((await f.call('/api/ask',{method:'POST',body:{question:'Secrettoken private'}})).data.sources.length,0);
- const publicAsk=await f.call('/api/ask',{method:'POST',body:{question:'Zebratoken history'}});assert.equal(publicAsk.status,200);assert.equal(publicAsk.data.mode,'archive-excerpts');assert.equal(publicAsk.data.sources.length,1);
+ assert.equal((await f.call('/api/ask',{method:'POST',user:f.users.viewer,body:{question:'Secrettoken private',noticeVersion:assistantNoticeVersion}})).data.sources.length,0);
+ const publicAsk=await f.call('/api/ask',{method:'POST',user:f.users.viewer,body:{question:'Zebratoken history',noticeVersion:assistantNoticeVersion}});assert.equal(publicAsk.status,200);assert.equal(publicAsk.data.mode,'archive-excerpts');assert.equal(publicAsk.data.sources.length,1);
  assert.equal((await f.call(`/api/organizations/${f.org.id}/pages?manage=1`,{user:f.users.outsider})).data.pages.length,1);
  assert.equal((await f.call(`/api/organizations/${f.org.id}/pages?manage=1`,{user:f.users.editor})).data.pages.length,2);
  await f.call(`/api/organizations/${f.org.id}`,{method:'PUT',body:{deleted:true},user:f.users.owner});
  assert.equal((await f.call('/api/search?q=Zebratoken')).data.results.length,0);
  assert.equal((await f.call('/api/organizations')).data.organizations.length,0);
  assert.equal((await f.call('/api/organization-page/test-society/about')).status,404);
- assert.equal((await f.call('/api/organization-ai',{method:'POST',body:{organization:'test-society',question:'Zebratoken'}})).status,404);
+ assert.equal((await f.call('/api/organization-ai',{method:'POST',user:f.users.viewer,body:{organization:'test-society',question:'Zebratoken'}})).status,404);
  await f.call(`/api/organizations/${f.org.id}`,{method:'PUT',body:{deleted:false},user:f.users.owner});assert.equal((await f.call('/api/search?q=Zebratoken')).data.results.length,1);
 });
 test('registration, login, one-time password reset and session revocation work with legacy password hashes',async t=>{
@@ -154,11 +156,14 @@ test('assistant receives only published passages and falls back when model citat
  let valid=false;
  globalThis.fetch=async(endpoint,options)=>{
   assert.equal(endpoint,'https://api.groq.com/openai/v1/chat/completions');assert.doesNotMatch(options.body,/TOPSECRET|confidential/);
+  const providerInput=JSON.parse(JSON.parse(options.body).messages[1].content);
+  assert.deepEqual(Object.keys(providerInput),['question','sources']);
+  assert.equal(providerInput.question,'Cobalt public record');
   const answer=valid?{answer:'Cobalt is documented in the published evidence [1].',citations:[1]}:{answer:'Unsupported citation [99].',citations:[99]};
   return Response.json({choices:[{message:{content:JSON.stringify(answer)}}]});
  };
- const fallback=await f.call('/api/ask',{method:'POST',body:{question:'Cobalt public record'}});assert.equal(fallback.data.mode,'archive-excerpts');assert.equal(fallback.data.sources.length,1);
- valid=true;const supported=await f.call('/api/ask',{method:'POST',body:{question:'Cobalt public record'}});assert.equal(supported.data.mode,'ai');assert.equal(supported.data.sources[0].number,1);assert.match(supported.data.sources[0].url,/^\/records\/\d+$/);
+ const fallback=await f.call('/api/ask',{method:'POST',user:f.users.viewer,body:{question:'Cobalt public record',noticeVersion:assistantNoticeVersion}});assert.equal(fallback.data.mode,'archive-excerpts');assert.equal(fallback.data.sources.length,1);
+ valid=true;const supported=await f.call('/api/ask',{method:'POST',user:f.users.viewer,body:{question:'Cobalt public record',noticeVersion:assistantNoticeVersion}});assert.equal(supported.data.mode,'ai');assert.equal(supported.data.sources[0].number,1);assert.match(supported.data.sources[0].url,/^\/records\/\d+$/);
 });
 test('expired sessions and password changes during sign-in cannot create authorized sessions',async t=>{
  const f=await fixture();t.after(()=>f.db.close());const admin=f.users.kaelzvx;

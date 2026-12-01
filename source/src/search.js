@@ -1,5 +1,5 @@
 import {plainText,parseSources} from './content.js';
-import {json,fail,rateLimit} from './security.js';
+import {fail} from './security.js';
 
 export async function search(db,query,org=null,limit=30,filters={}){
  const q=String(query||'').trim().slice(0,200);
@@ -37,13 +37,10 @@ export async function search(db,query,org=null,limit=30,filters={}){
  const sort=filters.sort||'relevance';if(!['relevance','newest','oldest','title'].includes(sort))fail(400,'Invalid search order.');
  return results.sort((a,b)=>sort==='title'?a.title.localeCompare(b.title):sort==='oldest'?String(a.updated_at).localeCompare(String(b.updated_at)):sort==='newest'?String(b.updated_at).localeCompare(String(a.updated_at)):b.score-a.score||String(b.updated_at).localeCompare(String(a.updated_at))).slice(0,limit);
 }
-export async function ask(request,env,body,org){
- const question=String(body.question||body.query||'').trim();
- if(question.length<3||question.length>1000)fail(400,'Enter a question between 3 and 1,000 characters.');
- await rateLimit(env.DB,request,'ask',15,60);
+export async function answerArchive(env,question,org,useProvider){
  const sources=await search(env.DB,question,org,6);
  const fallback={mode:'archive-excerpts',answer:sources.length?'These published archive passages match your question. Open a source to read its full context.':'I could not verify this from the published archive. Try a specific name, organization, date, or title.',sources};
- if(!sources.length||!env.GROQ_API_KEY)return json(fallback);
+ if(!sources.length||!env.GROQ_API_KEY||!useProvider)return fallback;
  try{
   const response=await fetch('https://api.groq.com/openai/v1/chat/completions',{
    method:'POST',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json',Authorization:`Bearer ${env.GROQ_API_KEY}`},
@@ -52,12 +49,12 @@ export async function ask(request,env,body,org){
     {role:'user',content:JSON.stringify({question,sources:sources.map((s,i)=>({number:i+1,title:s.title,text:s.excerpt}))})}
    ]})
   });
-  if(!response.ok)return json(fallback);
+  if(!response.ok)return fallback;
   const result=await response.json(),raw=result.choices?.[0]?.message?.content;
   const parsed=JSON.parse(raw);
-  if(typeof parsed.answer!=='string'||!Array.isArray(parsed.citations)||!parsed.citations.length||parsed.citations.some(n=>!Number.isInteger(n)||n<1||n>sources.length))return json(fallback);
+  if(typeof parsed.answer!=='string'||!Array.isArray(parsed.citations)||!parsed.citations.length||parsed.citations.some(n=>!Number.isInteger(n)||n<1||n>sources.length))return fallback;
   const cited=Array.from(parsed.answer.matchAll(/\[(\d+)\]/g),m=>+m[1]);
-  if(!cited.length||cited.some(n=>!parsed.citations.includes(n)))return json(fallback);
-  return json({mode:'ai',answer:parsed.answer.slice(0,7000),sources:sources.map((s,i)=>({...s,number:i+1})).filter(s=>parsed.citations.includes(s.number))});
- }catch{return json(fallback);}
+  if(!cited.length||cited.some(n=>!parsed.citations.includes(n)))return fallback;
+  return {mode:'ai',answer:parsed.answer.slice(0,7000),sources:sources.map((s,i)=>({...s,number:i+1})).filter(s=>parsed.citations.includes(s.number))};
+ }catch{return fallback;}
 }

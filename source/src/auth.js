@@ -1,4 +1,4 @@
-import {json,fail,token,digest,hashPassword,verifyPassword,validatePassword,sessionFor,clearCookie,requireUser,isAdmin,rateLimit} from './security.js';
+import {json,fail,token,digest,hashPassword,verifyPassword,validatePassword,sessionFor,clearCookie,requireUser,isAdmin,rateLimit,archiveOwner} from './security.js';
 
 export async function authRoute(path,request,db,user,body){
  if(path==='/api/me'&&request.method==='GET'){
@@ -10,7 +10,7 @@ export async function authRoute(path,request,db,user,body){
   const username=typeof body.username==='string'?body.username.trim():'';
   if(!/^[A-Za-z0-9_-]{3,30}$/.test(username))fail(400,'Use 3–30 letters, numbers, underscores or hyphens for your username.');
   const password=validatePassword(body.password);
-  if(username.toLowerCase()==='kaelzvx')fail(409,'This username is reserved for the archive owner.');
+  if(username.toLowerCase()===archiveOwner)fail(409,'This username is reserved for the archive owner.');
   if(await db.prepare('SELECT id FROM users WHERE username=? COLLATE NOCASE').bind(username).first())fail(409,'That username is already in use.');
   const hash=await hashPassword(password),code=token();
   const r=await db.batch([
@@ -25,10 +25,13 @@ export async function authRoute(path,request,db,user,body){
   await rateLimit(db,request,'login-ip',60,900);
   const username=String(body.username||'').trim().slice(0,100),password=String(body.password||'');
   await rateLimit(db,request,'login',10,900,username.toLowerCase());
-  const found=await db.prepare('SELECT id,username,password_hash FROM users WHERE username=? COLLATE NOCASE ORDER BY (username=?) DESC,id ASC LIMIT 1').bind(username,username).first();
+  const found=await db.prepare(`SELECT u.id,u.username,u.password_hash,c.suspended
+   FROM users u LEFT JOIN ra_account_controls c ON c.user_id=u.id
+   WHERE u.username=? COLLATE NOCASE ORDER BY (u.username=?) DESC,u.id ASC LIMIT 1`).bind(username,username).first();
   if(password.length>256)fail(401,'Invalid username or password.');
   if(!found){await hashPassword(password);fail(401,'Invalid username or password.');}
   if(!await verifyPassword(password,found.password_hash))fail(401,'Invalid username or password.');
+  if(found.suspended)fail(403,'This archive account has been suspended.');
   const profile={id:found.id,username:found.username};
   return json({success:true,user:profile},200,{'Set-Cookie':await sessionFor(profile,db,request,found.password_hash)});
  }

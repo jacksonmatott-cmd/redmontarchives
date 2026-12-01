@@ -50,18 +50,28 @@ export function equal(a, b) {
   return difference === 0;
 }
 
-export async function codeKeys(hex) {
+async function keyDerivation(hex, context) {
   const bytes = Uint8Array.from(hex.match(/../g), pair => parseInt(pair, 16));
   const root = await crypto.subtle.importKey('raw', bytes, 'HKDF', false, ['deriveKey']);
-  const salt = utf8.encode('Redmont Archives code workspace v1');
-  const derived = (info, algorithm, usage) => crypto.subtle.deriveKey(
+  const salt = utf8.encode(context);
+  return (info, algorithm, usage) => crypto.subtle.deriveKey(
     {name: 'HKDF', hash: 'SHA-256', salt, info: utf8.encode(info)}, root, algorithm, false, usage
   );
+}
+
+const storageKey = derive => derive('storage', {name: 'AES-GCM', length: 256}, ['encrypt', 'decrypt']);
+
+export async function codeKeys(hex) {
+  const derive = await keyDerivation(hex, 'Redmont Archives code workspace v1');
   const [storage, signing] = await Promise.all([
-    derived('storage', {name: 'AES-GCM', length: 256}, ['encrypt', 'decrypt']),
-    derived('signing', {name: 'HMAC', hash: 'SHA-256', length: 256}, ['sign'])
+    storageKey(derive),
+    derive('signing', {name: 'HMAC', hash: 'SHA-256', length: 256}, ['sign'])
   ]);
   return {storage, signing};
+}
+
+export async function assistantKeys(hex) {
+  return {storage: await storageKey(await keyDerivation(hex, 'Redmont Archives assistant prompts v1'))};
 }
 
 export async function sign(keys, value) {

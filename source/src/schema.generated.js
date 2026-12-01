@@ -50,5 +50,18 @@ export const migrations = [
       "CREATE INDEX IF NOT EXISTS ra_code_jobs_queue ON ra_code_jobs(state, queued_at)",
       "CREATE INDEX IF NOT EXISTS ra_code_jobs_expiry ON ra_code_jobs(expires_at)"
     ]
+  },
+  {
+    "id": "004-assistant-admin.sql",
+    "checksum": "b9b69a9f7cd53d79eb361c4c78056b918dfd4f6c5d06237010a74caa5089271e",
+    "statements": [
+      "CREATE TABLE IF NOT EXISTS ra_account_controls (\n user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,\n suspended INTEGER NOT NULL DEFAULT 0 CHECK(suspended IN (0,1)),\n assistant_blocked INTEGER NOT NULL DEFAULT 0 CHECK(assistant_blocked IN (0,1))\n)",
+      "CREATE INDEX IF NOT EXISTS ra_sessions_user ON sessions(user_id)",
+      "CREATE TABLE IF NOT EXISTS ra_assistant_settings (\n id INTEGER PRIMARY KEY CHECK(id=1),\n paused INTEGER NOT NULL DEFAULT 0 CHECK(paused IN (0,1)),\n excerpts_only INTEGER NOT NULL DEFAULT 0 CHECK(excerpts_only IN (0,1))\n)",
+      "INSERT OR IGNORE INTO ra_assistant_settings(id) VALUES(1)",
+      "CREATE TABLE IF NOT EXISTS ra_assistant_prompts (\n id TEXT PRIMARY KEY,\n user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n organization_id INTEGER REFERENCES organizations(id) ON DELETE SET NULL,\n ciphertext TEXT NOT NULL,\n submitted_at INTEGER NOT NULL,\n result TEXT NOT NULL DEFAULT 'pending' CHECK(result IN ('pending','ai','archive-excerpts','failed'))\n)",
+      "CREATE INDEX IF NOT EXISTS ra_assistant_prompts_time ON ra_assistant_prompts(submitted_at DESC,id DESC)",
+      "CREATE INDEX IF NOT EXISTS ra_assistant_prompts_user ON ra_assistant_prompts(user_id,submitted_at DESC,id DESC)"
+    ]
   }
 ];

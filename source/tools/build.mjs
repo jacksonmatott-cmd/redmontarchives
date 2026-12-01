@@ -12,14 +12,16 @@ await writeFile('dist/index.html',(await readFile('public/index.html','utf8')).r
 const priorities=JSON.parse(await readFile('PRIORITIES-100.json','utf8'));
 if(priorities.length!==100||priorities.some((p,i)=>p.id!==i+1||p.status!=='implemented'))throw new Error('The 100-priority release registry is incomplete.');
 await writeFile('dist/priorities.json',JSON.stringify(priorities));
-const privateBundles=await Promise.all(['src/code-client.js','src/code-runtime.js'].map(entry=>
+const privateBundles=await Promise.all(['src/code-client.js','src/code-runtime.js','src/admin-client.js'].map(entry=>
  build({entryPoints:[entry],write:false,bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'eof'})
 ));
 const privateAssets={
  __CODE_APP__:JSON.stringify(privateBundles[0].outputFiles[0].text),
  __CODE_RUNTIME__:JSON.stringify(gzipSync(privateBundles[1].outputFiles[0].contents,{level:9}).toString('base64')),
  __CODE_STYLES__:JSON.stringify(await readFile('src/code-ui.css','utf8')),
- __CODE_PORTAL_STYLES__:JSON.stringify(await readFile('src/code-portal.css','utf8'))
+ __CODE_PORTAL_STYLES__:JSON.stringify(await readFile('src/code-portal.css','utf8')),
+ __CODE_ADMIN_APP__:JSON.stringify(privateBundles[2].outputFiles[0].text),
+ __CODE_ADMIN_STYLES__:JSON.stringify(await readFile('src/admin.css','utf8'))
 };
 await build({entryPoints:['src/worker.js'],outfile:'dist/_worker.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'eof',define:{'process.env.NODE_ENV':'"production"',...privateAssets}});
 await build({entryPoints:['src/client.js'],outfile:'dist/app.js',bundle:true,format:'iife',platform:'browser',target:'es2022',minify:true,legalComments:'eof'});

@@ -47,7 +47,7 @@ function validate(body,kind){
  if(kind==='record'&&!category)fail(400,'Select an archive category.');
  return {title,content,status,slug,category,sources:JSON.stringify(cleanSources(body.sources))};
 }
-export async function saveDocument(db,user,kind,body,id=null){
+export async function saveDocument(db,user,kind,body,id=null,{ownerAction}={}){
  requireUser(user);const table=tableFor(kind);const v=validate(body,kind),nonce=token();let old;
  let orgId=kind==='page'?Number(body.organization_id??body.organizationId):null;
  if(id){old=await requireDocument(db,user,kind,id,true);orgId=old.organization_id||null;if(+body.version!==+old.version)fail(409,'This record changed in another tab. Reload it before saving. Your text is still in the editor.');}
@@ -77,6 +77,8 @@ export async function saveDocument(db,user,kind,body,id=null){
  }
  statements.push(db.prepare(`INSERT INTO ra_revisions(kind,document_id,version,title,slug,content,status,category,sources,author_user_id) SELECT kind,document_id,version,?,?,?,?,?,?,? FROM ra_document_state WHERE edit_token=?`).bind(v.title,v.slug,v.content,v.status,v.category,v.sources,user.id,nonce));
  statements.push(db.prepare(`INSERT INTO ra_audit(actor_user_id,organization_id,action,kind,document_id,details) SELECT ?,?,?,kind,document_id,? FROM ra_document_state WHERE edit_token=?`).bind(user.id,orgId,body.restore_revision?'restore_revision':v.status==='deleted'?'trash':old?'update':'create',JSON.stringify({title:v.title,status:v.status}),nonce));
+ if(ownerAction)statements.push(db.prepare(`INSERT INTO ra_code_audit(action,resource_id,occurred_at)
+  SELECT ?,?,? FROM ra_document_state WHERE edit_token=?`).bind('admin.'+ownerAction,String(id),Date.now(),nonce));
  const result=await db.batch(statements);
  if(old&&!result[0].meta.changes)fail(409,'This record changed in another tab. Reload it before saving. Your text is still in the editor.');
  const savedId=old?id:result[0].meta.last_row_id;

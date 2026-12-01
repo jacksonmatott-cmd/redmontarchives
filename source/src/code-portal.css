@@ -39,6 +39,16 @@ button:hover, .reload-frame:hover { background: #313b54; }
 .archive-link img { display: block; }
 .archive-link:hover { color: var(--text); }
 #portal-sign-out { margin-left: auto; }
+.menu-top { flex-wrap: wrap; }
+.admin-link {
+  margin-left: auto;
+  color: var(--focus);
+  padding: .42rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+.admin-link:hover { background: #242d43; }
+.admin-link + #portal-sign-out { margin-left: 0; }
 #portal-status:not(:empty) {
   position: fixed;
   bottom: 1rem;

@@ -35,16 +35,20 @@ export function checkOrigin(request){
 export async function currentUser(request,db){
  const raw=(request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('redmont_session='))?.slice(16);
  if(!raw||raw.length>200)return null;
- return db.prepare(`SELECT u.id,u.username FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.session_token_hash=? AND julianday(s.expires_at)>julianday('now')`).bind(await digest(raw)).first();
+ return db.prepare(`SELECT u.id,u.username FROM sessions s JOIN users u ON u.id=s.user_id
+  LEFT JOIN ra_account_controls c ON c.user_id=u.id
+  WHERE s.session_token_hash=? AND julianday(s.expires_at)>julianday('now') AND COALESCE(c.suspended,0)=0`).bind(await digest(raw)).first();
 }
 export const requireUser=user=>user||fail(401,'Log in to continue.');
-export const isAdmin=user=>user?.username==='kaelzvx';
+export const archiveOwner='kaelzvx';
+export const isAdmin=user=>user?.username===archiveOwner;
 export async function sessionFor(user,db,request,expectedPasswordHash){
  const raw=token();
- const result=expectedPasswordHash?
-  await db.prepare('INSERT INTO sessions(user_id,session_token_hash,expires_at) SELECT id,?,? FROM users WHERE id=? AND password_hash=?').bind(await digest(raw),new Date(Date.now()+7*86400000).toISOString(),user.id,expectedPasswordHash).run():
-  await db.prepare('INSERT INTO sessions(user_id,session_token_hash,expires_at) VALUES(?,?,?)').bind(user.id,await digest(raw),new Date(Date.now()+7*86400000).toISOString()).run();
- if(!result.meta.changes)fail(401,'Your password changed during sign-in. Please log in again.');
+ const result=await db.prepare(`INSERT INTO sessions(user_id,session_token_hash,expires_at)
+  SELECT u.id,?,? FROM users u LEFT JOIN ra_account_controls c ON c.user_id=u.id
+  WHERE u.id=? AND COALESCE(c.suspended,0)=0 ${expectedPasswordHash?'AND u.password_hash=?':''}`)
+  .bind(await digest(raw),new Date(Date.now()+7*86400000).toISOString(),user.id,...(expectedPasswordHash?[expectedPasswordHash]:[])).run();
+ if(!result.meta.changes)fail(401,'Your account access changed during sign-in. Please log in again.');
  return `redmont_session=${raw}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${new URL(request.url).protocol==='https:'?'; Secure':''}`;
 }
 export function clearCookie(request){return `redmont_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${new URL(request.url).protocol==='https:'?'; Secure':''}`;}
