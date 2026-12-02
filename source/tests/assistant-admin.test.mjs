@@ -18,7 +18,7 @@ async function fixture(t, previous = false) {
   t.after(() => db.close());
   if (previous) {
     db.exec('CREATE TABLE ra_schema_migrations(id TEXT PRIMARY KEY,checksum TEXT NOT NULL,applied_at TEXT DEFAULT CURRENT_TIMESTAMP)');
-    for (const migration of migrations.slice(0, -1)) {
+    for (const migration of migrations.filter(migration => migration.id < '004-')) {
       db.batch([...migration.statements.map(s => db.prepare(s)),
         db.prepare('INSERT INTO ra_schema_migrations(id,checksum) VALUES(?,?)').bind(migration.id, migration.checksum)]);
     }

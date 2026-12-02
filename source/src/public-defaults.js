@@ -1,0 +1,21 @@
+export const publicDefaults = {
+  siteName: 'Redmont Archives',
+  heroEyebrow: 'Public records · Research · History',
+  heroHeading: 'The record of Redmont,\npreserved for everyone.',
+  heroIntro: 'A shared home for the documents, organizations, and stories that make up our history.',
+  footerMotto: 'Preserving the record. Connecting the history.',
+  accent: 'gold',
+  defaultAppearance: 'dark',
+  readingWidth: 'standard',
+  readingScale: 'standard',
+  homeRecentCount: 5,
+  featuredRecord: 0,
+  showCollections: true,
+  showLibrary: true,
+  maintenance: false,
+  registrationsOpen: true,
+  signupReview: false,
+  organizationsOpen: true,
+  correctionsOpen: true,
+  announcement: ''
+};

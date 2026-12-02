@@ -1,6 +1,7 @@
 import {codeAPI, codeHub, codeUI, privateResponse} from './code-pages.js';
 import {archiveCSP, archivePermissions} from './response-policy.js';
 import {VERSION} from './version.js';
+import {controlsAssets, controlsMarkup, controlsPath} from './controls-pages.js';
 
 const styles = typeof __CODE_PORTAL_STYLES__ === 'string' ? __CODE_PORTAL_STYLES__ : '';
 const adminApp = typeof __CODE_ADMIN_APP__ === 'string' ? __CODE_ADMIN_APP__ : '';
@@ -113,8 +114,9 @@ function framePage(app) {
 
 function adminPage() {
   return shell('Archive Administration | ArcLink Developer Central', `
-    <header class="portal-top">
+    <header class="portal-top menu-top">
       <a href="${codeHub}" class="archive-link">← Developer Central</a>
+      <a href="${controlsPath}" class="admin-link">Advanced controls</a>
       ${signOut}
     </header>
     <main class="admin-main">
@@ -138,6 +140,15 @@ function adminPage() {
       <script type="module" src="${adminPath}/app.js?v=${VERSION}"></script>`});
 }
 
+function advancedPage() {
+  return shell('Advanced controls | Archive Administration', `
+    <header class="portal-top"><a href="${adminPath}" class="archive-link">← Archive Administration</a>${signOut}</header>
+    ${controlsMarkup(true)}`, {head: `
+      <link rel="stylesheet" href="${adminPath}/styles.css?v=${VERSION}">
+      <link rel="stylesheet" href="${controlsPath}/styles.css?v=${VERSION}">
+      <script type="module" src="${controlsPath}/app.js?v=${VERSION}"></script>`});
+}
+
 export function developerCentralRoute(path) {
   if (path === codeHub) return privateResponse(menuPage(), 'text/html');
   if (path === codeHub + '/styles.css' && styles) return privateResponse(styles, 'text/css');
@@ -145,6 +156,9 @@ export function developerCentralRoute(path) {
   if (path === adminPath) return privateResponse(adminPage(), 'text/html');
   if (path === adminPath + '/app.js' && adminApp) return privateResponse(adminApp, 'text/javascript');
   if (path === adminPath + '/styles.css' && adminStyles) return privateResponse(adminStyles, 'text/css');
+  if (path === controlsPath) return privateResponse(advancedPage(), 'text/html');
+  const controlAsset = controlsAssets(path, controlsPath);
+  if (controlAsset) return controlAsset;
   const app = applications.find(item => item.origin && item.href === path);
   return app ? framePage(app) : null;
 }

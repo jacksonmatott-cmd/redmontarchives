@@ -1,17 +1,18 @@
 import {json,fail,requireUser,isAdmin,digest,rateLimit} from './security.js';
-import {requireDocument,saveDocument,organization} from './documents.js';
+import {requireDocument,saveDocument,organization,pageVisible} from './documents.js';
 import {parseSources,plainText} from './content.js';
+import {requireAllowed} from './moderation-controls.js';
 
 export async function publicIndex(db){
  const records=(await db.prepare("SELECT d.id,d.title,d.category,d.content,d.updated_at,md.tags,'record' AS kind FROM archive_records d LEFT JOIN ra_document_state s ON s.kind='record' AND s.document_id=d.id LEFT JOIN ra_document_details md ON md.kind='record' AND md.document_id=d.id WHERE COALESCE(s.status,'published')='published' ORDER BY d.updated_at DESC,d.id DESC LIMIT 500").all()).results;
- const pages=(await db.prepare("SELECT p.id,p.title,p.content,p.updated_at,md.tags,p.slug,o.slug AS organization_slug,'page' AS kind FROM pages p JOIN organizations o ON o.id=p.organization_id LEFT JOIN ra_document_state s ON s.kind='page' AND s.document_id=p.id LEFT JOIN ra_org_state os ON os.organization_id=o.id LEFT JOIN ra_document_details md ON md.kind='page' AND md.document_id=p.id WHERE COALESCE(s.status,p.status)='published' AND COALESCE(os.deleted,0)=0 ORDER BY p.updated_at DESC,p.id DESC LIMIT 500").all()).results;
+ const pages=(await db.prepare(`SELECT p.id,p.title,p.content,p.updated_at,md.tags,p.slug,o.slug AS organization_slug,'page' AS kind FROM pages p JOIN organizations o ON o.id=p.organization_id LEFT JOIN ra_document_state s ON s.kind='page' AND s.document_id=p.id LEFT JOIN ra_org_state os ON os.organization_id=o.id LEFT JOIN ra_document_details md ON md.kind='page' AND md.document_id=p.id WHERE COALESCE(s.status,p.status)='published' AND COALESCE(os.deleted,0)=0 AND ${pageVisible('p')} ORDER BY p.updated_at DESC,p.id DESC LIMIT 500`).all()).results;
  return [...records,...pages].map(d=>({...d,url:d.kind==='record'?`/records/${d.id}`:`/organizations/${encodeURIComponent(d.organization_slug)}/${encodeURIComponent(d.slug)}`,excerpt:plainText(d.content).slice(0,350)})).sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)));
 }
 export async function extendedRoute(path,request,db,user,body,url){
  const method=request.method;
  if(path==='/api/stats'&&method==='GET'){
   const record=await db.prepare("SELECT COUNT(*) AS n FROM archive_records d LEFT JOIN ra_document_state s ON s.kind='record' AND s.document_id=d.id WHERE COALESCE(s.status,'published')='published'").first();
-  const page=await db.prepare("SELECT COUNT(*) AS n FROM pages d JOIN organizations o ON o.id=d.organization_id LEFT JOIN ra_document_state s ON s.kind='page' AND s.document_id=d.id LEFT JOIN ra_org_state os ON os.organization_id=o.id WHERE COALESCE(s.status,d.status)='published' AND COALESCE(os.deleted,0)=0").first();
+  const page=await db.prepare(`SELECT COUNT(*) AS n FROM pages d JOIN organizations o ON o.id=d.organization_id LEFT JOIN ra_document_state s ON s.kind='page' AND s.document_id=d.id LEFT JOIN ra_org_state os ON os.organization_id=o.id WHERE COALESCE(s.status,d.status)='published' AND COALESCE(os.deleted,0)=0 AND ${pageVisible('d')}`).first();
   const org=await db.prepare('SELECT COUNT(*) AS n FROM organizations o LEFT JOIN ra_org_state s ON s.organization_id=o.id WHERE COALESCE(s.deleted,0)=0').first();
   return json({records:record.n,pages:page.n,organizations:org.n});
  }
@@ -58,7 +59,8 @@ export async function extendedRoute(path,request,db,user,body,url){
    return json({document:await saveDocument(db,user,kind,{...doc,title:(doc.title+' (copy)').slice(0,200),slug,status:'draft',sources:parseSources(doc.sources)})},201);
   }
   if(action==='report'&&method==='POST'){
-   requireUser(user);if(doc.state_status!=='published')fail(400,'Corrections apply to published records.');
+   requireUser(user);if(doc.state_status!=='published'||doc.on_hold)fail(400,'Corrections apply to public records.');
+   await requireAllowed(db,user,'corrections_blocked','This account cannot submit new corrections.');
    await rateLimit(db,request,'correction',5,3600,String(user.id));
    const message=String(body.message||'').trim();if(message.length<10||message.length>2000)fail(400,'Describe the correction in 10–2,000 characters.');
    const r=await db.prepare('INSERT INTO ra_corrections(kind,document_id,reporter_user_id,message) VALUES(?,?,?,?)').bind(kind,id,user.id,message).run();return json({success:true,id:r.meta.last_row_id},201);

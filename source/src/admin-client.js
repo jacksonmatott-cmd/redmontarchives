@@ -163,10 +163,13 @@ function corrections(rows) {
 }
 
 function audit(rows) {
-  const names = {'admin.view-prompt': 'Viewed prompt', 'session.sign_in': 'Owner signed in', 'session.sign_out': 'Owner signed out'};
-  return table('Admin audit events', ['Time', 'Action', 'Target'], rows.map(row => [
+  const names = {'admin.view-prompt': 'Viewed prompt', 'admin.change-setting': 'Changed setting',
+    'session.sign_in': 'Owner signed in', 'session.sign_out': 'Owner signed out'};
+  return table('Admin audit events', ['Time', 'Actor', 'Action', 'Target'], rows.map(row => [
     esc(date(row.occurred_at)),
-    esc(names[row.action] || actions[row.action.replace(/^admin\./, '')]?.label || row.action),
+    esc(row.actor || 'Owner'),
+    esc(names[row.action] || actions[row.action.replace(/^admin\./, '')]?.label ||
+      row.action.replace(/^admin\./, '').replaceAll('-', ' ').replace(/^./, char => char.toUpperCase())),
     row.resource_id ? '<code>' + esc(row.resource_id) + '</code>' : '—'
   ]));
 }

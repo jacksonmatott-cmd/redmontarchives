@@ -1,4 +1,12 @@
-# Redmont Archives 2.4
+# Redmont Archives 2.5
+
+**Admin tools → Advanced controls** contains 65 controls across Customization, Moderation, Logging, Staffing, and Services. These cover public appearance, signup review, page holds, the service journal, staff assignments and permissions, maintenance, and operational diagnostics. The older administration views remain available from **Admin tools**.
+
+Staff sign in with their archive accounts and open **Staff desk**. Moderators and editorial reviewers work on assigned corrections. Service operators and journal reviewers see role-scoped service events. The owner grants extra permissions for correction resolution, page holds, and journal exports. Encrypted AI questions stay under the owner sign-in.
+
+Both audit and journal exports include up to the newest 1,000 matching entries. Changes to journal retention apply to future events. The 2.5 database upgrade runs automatically with the existing binding and workspace secret.
+
+## Redmont Archives 2.4
 
 Open **Admin tools** from ArcLink Developer Central using the owner workspace sign-in. This console handles AI prompt review, account access, session revocation, assistant settings, correction reports, and main archive publishing. Owner actions and individual prompt reads are audited.
 

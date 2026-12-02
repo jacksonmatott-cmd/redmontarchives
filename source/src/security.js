@@ -37,7 +37,9 @@ export async function currentUser(request,db){
  if(!raw||raw.length>200)return null;
  return db.prepare(`SELECT u.id,u.username FROM sessions s JOIN users u ON u.id=s.user_id
   LEFT JOIN ra_account_controls c ON c.user_id=u.id
-  WHERE s.session_token_hash=? AND julianday(s.expires_at)>julianday('now') AND COALESCE(c.suspended,0)=0`).bind(await digest(raw)).first();
+  LEFT JOIN ra_moderation_accounts m ON m.user_id=u.id
+  WHERE s.session_token_hash=? AND julianday(s.expires_at)>julianday('now') AND COALESCE(c.suspended,0)=0
+    AND COALESCE(m.signup,'approved')='approved'`).bind(await digest(raw)).first();
 }
 export const requireUser=user=>user||fail(401,'Log in to continue.');
 export const archiveOwner='kaelzvx';
@@ -46,7 +48,8 @@ export async function sessionFor(user,db,request,expectedPasswordHash){
  const raw=token();
  const result=await db.prepare(`INSERT INTO sessions(user_id,session_token_hash,expires_at)
   SELECT u.id,?,? FROM users u LEFT JOIN ra_account_controls c ON c.user_id=u.id
-  WHERE u.id=? AND COALESCE(c.suspended,0)=0 ${expectedPasswordHash?'AND u.password_hash=?':''}`)
+  LEFT JOIN ra_moderation_accounts m ON m.user_id=u.id
+  WHERE u.id=? AND COALESCE(c.suspended,0)=0 AND COALESCE(m.signup,'approved')='approved' ${expectedPasswordHash?'AND u.password_hash=?':''}`)
   .bind(await digest(raw),new Date(Date.now()+7*86400000).toISOString(),user.id,...(expectedPasswordHash?[expectedPasswordHash]:[])).run();
  if(!result.meta.changes)fail(401,'Your account access changed during sign-in. Please log in again.');
  return `redmont_session=${raw}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${new URL(request.url).protocol==='https:'?'; Secure':''}`;

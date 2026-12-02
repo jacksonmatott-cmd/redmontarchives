@@ -1,9 +1,11 @@
 import {json,fail,token,digest,hashPassword,verifyPassword,validatePassword,sessionFor,clearCookie,requireUser,isAdmin,rateLimit,archiveOwner} from './security.js';
+import {activeStaff} from './staff-controls.js';
 
-export async function authRoute(path,request,db,user,body){
+export async function authRoute(path,request,db,user,body,context){
  if(path==='/api/me'&&request.method==='GET'){
   const security=user?await db.prepare('SELECT recovery_hash FROM ra_user_security WHERE user_id=?').bind(user.id).first():null;
-  return json({authenticated:Boolean(user),user:user?{...user,archive_admin:isAdmin(user),has_recovery_code:Boolean(security?.recovery_hash)}:null});
+  const staff=await activeStaff(db,user);
+  return json({authenticated:Boolean(user),user:user?{...user,archive_admin:isAdmin(user),has_recovery_code:Boolean(security?.recovery_hash),staff_access:Boolean(staff)}:null});
  }
  if(path==='/api/register'&&request.method==='POST'){
   await rateLimit(db,request,'register',8,3600);
@@ -12,27 +14,34 @@ export async function authRoute(path,request,db,user,body){
   const password=validatePassword(body.password);
   if(username.toLowerCase()===archiveOwner)fail(409,'This username is reserved for the archive owner.');
   if(await db.prepare('SELECT id FROM users WHERE username=? COLLATE NOCASE').bind(username).first())fail(409,'That username is already in use.');
-  const hash=await hashPassword(password),code=token();
+  const hash=await hashPassword(password),code=token(),pending=context.settings.signupReview;
   const r=await db.batch([
    db.prepare('INSERT INTO users(username,password_hash) VALUES(?,?)').bind(username,hash),
    db.prepare('INSERT INTO ra_usernames(normalized,user_id) SELECT lower(username),id FROM users WHERE username=? AND password_hash=?').bind(username,hash),
-   db.prepare('INSERT INTO ra_user_security(user_id,recovery_hash) SELECT id,? FROM users WHERE username=? AND password_hash=?').bind(await digest(code),username,hash)
+   db.prepare('INSERT INTO ra_user_security(user_id,recovery_hash) SELECT id,? FROM users WHERE username=? AND password_hash=?').bind(await digest(code),username,hash),
+   ...(pending?[db.prepare("INSERT INTO ra_moderation_accounts(user_id,signup) SELECT id,'pending' FROM users WHERE username=? AND password_hash=?").bind(username,hash)]:[])
   ]);
   const created={id:r[0].meta.last_row_id,username};
+  context.actorId=created.id;
+  if(pending)return json({success:true,user:created,recovery_code:code,pending:true},201);
   return json({success:true,user:created,recovery_code:code},201,{'Set-Cookie':await sessionFor(created,db,request,hash)});
  }
  if(path==='/api/login'&&request.method==='POST'){
   await rateLimit(db,request,'login-ip',60,900);
   const username=String(body.username||'').trim().slice(0,100),password=String(body.password||'');
   await rateLimit(db,request,'login',10,900,username.toLowerCase());
-  const found=await db.prepare(`SELECT u.id,u.username,u.password_hash,c.suspended
+  const found=await db.prepare(`SELECT u.id,u.username,u.password_hash,c.suspended,m.signup
    FROM users u LEFT JOIN ra_account_controls c ON c.user_id=u.id
+   LEFT JOIN ra_moderation_accounts m ON m.user_id=u.id
    WHERE u.username=? COLLATE NOCASE ORDER BY (u.username=?) DESC,u.id ASC LIMIT 1`).bind(username,username).first();
   if(password.length>256)fail(401,'Invalid username or password.');
   if(!found){await hashPassword(password);fail(401,'Invalid username or password.');}
   if(!await verifyPassword(password,found.password_hash))fail(401,'Invalid username or password.');
   if(found.suspended)fail(403,'This archive account has been suspended.');
+  if(found.signup==='pending')fail(403,'This account is awaiting signup approval.');
+  if(found.signup==='declined')fail(403,'Signup for this account was declined.');
   const profile={id:found.id,username:found.username};
+  context.actorId=profile.id;
   return json({success:true,user:profile},200,{'Set-Cookie':await sessionFor(profile,db,request,found.password_hash)});
  }
  if(path==='/api/logout'&&request.method==='POST'){

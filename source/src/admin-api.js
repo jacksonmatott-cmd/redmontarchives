@@ -2,9 +2,10 @@ import {checkPromptId, expiredPrompts, listPrompts, promptCutoff, readPrompt} fr
 import {codeAudit} from './code-projects.js';
 import {rawDocument, saveDocument} from './documents.js';
 import {parseSources, plainText} from './content.js';
-import {archiveOwner, fail, isAdmin, json} from './security.js';
+import {archiveOwner, fail, isAdmin} from './security.js';
+import {adminPageRows as list, beforeId as before, positiveId, privateJSON} from './admin-data.js';
+import {advancedControls} from './admin-controls-api.js';
 
-const pageSize = 25;
 const settingActions = {
   'pause-assistant': ['paused', 1],
   'resume-assistant': ['paused', 0],
@@ -23,25 +24,6 @@ const accountControls = {
   'block-assistant': ['assistant_blocked', 1],
   'allow-assistant': ['assistant_blocked', 0]
 };
-
-const privateJSON = value => json(value, 200, {'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer'});
-
-function positiveId(value, name) {
-  if (!['number', 'string'].includes(typeof value) || !/^\d+$/.test(String(value)) ||
-      !Number.isSafeInteger(Number(value)) || Number(value) < 1) fail(400, 'Choose a valid ' + name + '.');
-  return Number(value);
-}
-
-function before(filters) {
-  const cursor = filters.get('before');
-  return cursor ? positiveId(cursor, 'page cursor') : Number.MAX_SAFE_INTEGER;
-}
-
-async function list(db, query, bindings) {
-  const {results} = await db.prepare(query + ' LIMIT ?').bind(...bindings, pageSize + 1).all();
-  const items = results.slice(0, pageSize);
-  return {items, next: results.length > pageSize ? items.at(-1).id : null};
-}
 
 async function overview(env) {
   const db = env.DB;
@@ -93,8 +75,9 @@ const views = {
   accounts,
   corrections,
   records,
-  audit: (db, filters) => list(db, `SELECT id,action,resource_id,occurred_at FROM ra_code_audit
-    WHERE id<? AND (action GLOB 'admin.*' OR action GLOB 'session.*') ORDER BY id DESC`, [before(filters)])
+  audit: (db, filters) => list(db, `SELECT a.id,a.action,a.resource_id,a.occurred_at,u.username AS actor
+    FROM ra_code_audit a LEFT JOIN users u ON a.actor_user_id=u.id
+    WHERE a.id<? AND (a.action GLOB 'admin.*' OR a.action GLOB 'session.*') ORDER BY a.id DESC`, [before(filters)])
 };
 
 async function changeAccount(db, action, body) {
@@ -161,6 +144,7 @@ async function mutate(db, body) {
 
 export async function adminAPI(env, method, action, body, filters) {
   const db = env.DB;
+  if (action.startsWith('/controls/')) return advancedControls(env, method, action.slice('/controls'.length), body, filters);
   if (method === 'POST' && action === '/action') return privateJSON(await mutate(db, body));
   if (method !== 'GET') fail(405, 'Method not allowed.');
   if (action === '/overview') return privateJSON(await overview(env));

@@ -1,11 +1,13 @@
 import {safeHTML} from './editor.js';
 import {assistantForm, wireAssistant} from './assistant-ui.js';
+import {publicDefaults} from './public-defaults.js';
 const memory=new Map();
 function read(key,fallback=[]){try{const value=JSON.parse(localStorage.getItem(key))??fallback;return (Array.isArray(fallback)?Array.isArray(value):value&&typeof value==='object'&&!Array.isArray(value))?value:fallback;}catch{return memory.get(key)??fallback;}}
 function write(key,value){memory.set(key,value);try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
 const localKey=(user,name)=>`ra2:${user?.id||'guest'}:${name}`;
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function prefs(){const p=read('ra2:preferences',{});document.body.dataset.appearance=p.appearance||'dark';return p;}
+function prefs(){const p=read('ra2:preferences',{});document.body.dataset.appearance=p.appearance||document.body.dataset.defaultAppearance||publicDefaults.defaultAppearance;return p;}
+export function siteReaderTheme(appearance){document.body.dataset.defaultAppearance=appearance;prefs();}
 function remember(user,name,entry,max){const key=localKey(user,name),items=read(key);write(key,[entry,...items.filter(x=>x.url!==entry.url)].slice(0,max));}
 function button(label,action,host){const b=document.createElement('button');b.type='button';b.className='small secondary';b.textContent=label;b.onclick=action;host.append(b);return b;}
 function localDownload(filename,text,type){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type}));a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -27,7 +29,7 @@ export function enhance(ctx){
  };
  new MutationObserver(update).observe(document.getElementById('main'),{childList:true,subtree:true});update();
 }
-function reader(article,{api,send,toast,copy,getUser}){
+function reader(article,{api,send,toast,copy,getUser,getSite}){
  const doc=window.redmontDocument;if(!doc)return;const user=getUser(),p=prefs(),base=`/api/documents/${doc.kind}/${doc.id}`;
  const wordCount=article.innerText.trim().split(/\s+/).filter(Boolean).length;
  const controls=document.createElement('section');controls.className='reader-tools panel';article.before(controls);
@@ -46,7 +48,7 @@ function reader(article,{api,send,toast,copy,getUser}){
  button('Download text',()=>localDownload('Redmont-Record.txt',doc.title+'\n\n'+article.innerText+'\n\n'+citation(),'text/plain'),actions);
  button('Download HTML',()=>localDownload('Redmont-Record.html','<!doctype html><meta charset="utf-8"><title>'+escape(doc.title)+'</title><h1>'+escape(doc.title)+'</h1>'+safeHTML(doc.content)+'<p>'+escape(citation())+'</p>','text/html'),actions);
  if(doc.can_edit)button('Duplicate as draft',async()=>{try{const r=await send(base+'/duplicate',{});location.href=`/edit?kind=${doc.kind}&id=${r.document.id}`;}catch(e){toast(e.message);}},actions);
- button('Report correction',async()=>{if(!user){location.href='/login?next='+encodeURIComponent(location.pathname);return;}const message=prompt('Describe the correction (10–2,000 characters):');if(!message)return;try{await send(base+'/report',{message});toast('Correction submitted to the archive owner.');}catch(e){toast(e.message);}},actions);
+ if(getSite().correctionsOpen&&!getSite().maintenance&&!doc.on_hold)button('Report correction',async()=>{if(!user){location.href='/login?next='+encodeURIComponent(location.pathname);return;}const message=prompt('Describe the correction (10–2,000 characters):');if(!message)return;try{await send(base+'/report',{message});toast('Correction submitted for archive review.');}catch(e){toast(e.message);}},actions);
  const headings=[...article.querySelectorAll('h1,h2,h3')];if(headings.length){const toc=document.createElement('details');toc.className='reader-toc';toc.innerHTML='<summary>On this page</summary>';const list=document.createElement('ol');for(const [i,h] of headings.entries()){h.id='section-'+(i+1);const li=document.createElement('li'),a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent;li.append(a);list.append(li);}toc.append(list);controls.append(toc);}
  article.querySelectorAll('img').forEach(img=>{img.loading='lazy';img.decoding='async';});
  api(base+'/details').then(meta=>{if(meta.summary){const summary=document.createElement('p');summary.className='notice';summary.textContent=meta.summary;article.before(summary);}if(meta.tags.length){const tags=document.createElement('div');tags.className='tabs';for(const tag of meta.tags){const a=document.createElement('a');a.className='badge';a.href='/search?tag='+encodeURIComponent(tag);a.textContent=tag;tags.append(a);}article.before(tags);}}).catch(e=>toast(e.message));
@@ -104,7 +106,7 @@ export async function workspace({api,send,page,esc,title,path,user}){
   const render=()=>{host.innerHTML='';for(const [name,label] of [['bookmarks','Saved records'],['history','Reading history'],['searches','Saved searches'],['recent','Recent searches']]){const panel=document.createElement('section');panel.className='panel';panel.innerHTML='<h2>'+label+'</h2>';const items=read(localKey(user,name));if(!items.length)panel.append(document.createTextNode('Nothing saved yet.'));for(const entry of items){const row=document.createElement('div');row.className='member-row';const a=document.createElement('a');a.href=entry.url;a.textContent=entry.title;row.append(a);button('Remove',()=>{write(localKey(user,name),items.filter(x=>x.url!==entry.url));render();},row);panel.append(row);}button('Clear '+label.toLowerCase(),()=>{if(confirm('Clear '+label.toLowerCase()+' from this browser?')){write(localKey(user,name),[]);render();}},panel);host.append(panel);}};render();return;
  }
  if(path==='/settings'){
-  const p=prefs();page(`<h1>Reading preferences</h1><section class="panel"><label>Appearance<select id="appearance" aria-label="Appearance"><option value="dark">Dark</option><option value="light">Light</option><option value="contrast">High contrast</option></select></label><button id="reset-appearance">Reset preferences</button><p>Preferences are stored in this browser. Clear browser data or reset them here at any time.</p></section>`);const select=document.getElementById('appearance');select.value=p.appearance||'dark';select.onchange=()=>{write('ra2:preferences',{...prefs(),appearance:select.value});prefs();};document.getElementById('reset-appearance').onclick=()=>{write('ra2:preferences',{});prefs();select.value='dark';};return;
+  const p=prefs();page(`<h1>Reading preferences</h1><section class="panel"><label>Appearance<select id="appearance" aria-label="Appearance"><option value="">Use site default</option><option value="dark">Dark</option><option value="light">Light</option><option value="contrast">High contrast</option></select></label><button id="reset-appearance">Reset preferences</button><p>Preferences are stored in this browser. Clear browser data or reset them here at any time.</p></section>`);const select=document.getElementById('appearance');select.value=p.appearance||'';select.onchange=()=>{write('ra2:preferences',{...prefs(),appearance:select.value});prefs();};document.getElementById('reset-appearance').onclick=()=>{write('ra2:preferences',{});prefs();select.value='dark';};return;
  }
  if(path==='/status'){
   page('<h1>Archive status</h1><section class="panel" id="service-status" role="status">Checking the service…</section>');try{const [health,stats]=await Promise.all([api('/api/health'),api('/api/stats')]);document.getElementById('service-status').innerHTML=`<p class="success">Archive service ready · Version ${esc(health.version)}</p><p>${stats.records} public archive records · ${stats.pages} public organization pages · ${stats.organizations} organizations</p><a href="/feed.xml">RSS feed</a> · <a href="/sitemap.xml">Sitemap</a>`;}catch(e){document.getElementById('service-status').textContent=e.message;}return;

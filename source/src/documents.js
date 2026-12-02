@@ -1,7 +1,9 @@
 import {cleanContent,plainText,cleanSources,parseSources,CATEGORIES} from './content.js';
 import {fail,isAdmin,requireUser,token} from './security.js';
+import {requireAllowed} from './moderation-controls.js';
 
 export const tableFor=kind=>kind==='record'?'archive_records':kind==='page'?'pages':fail(400,'Invalid document type.');
+export const pageVisible=alias=>`NOT EXISTS(SELECT 1 FROM ra_page_holds ph WHERE ph.page_id=${alias}.id)`;
 export async function orgRole(db,user,org){
  if(!user)return null;if(+org.owner_user_id===+user.id)return 'owner';
  return (await db.prepare('SELECT role FROM ra_org_roles WHERE organization_id=? AND user_id=?').bind(org.id,user.id).first())?.role||null;
@@ -14,7 +16,7 @@ export async function organization(db,key,mode=typeof key==='number'?'id':'auto'
 }
 export async function rawDocument(db,kind,id){
  const table=tableFor(kind);
- return db.prepare(`SELECT d.* ,${kind==='page'?'o.slug AS organization_slug,':''}COALESCE(s.version,1) AS version,COALESCE(s.status,${kind==='page'?'d.status':"'published'"}) AS state_status,COALESCE(s.sources,'[]') AS sources FROM ${table} d ${kind==='page'?'LEFT JOIN organizations o ON o.id=d.organization_id':''} LEFT JOIN ra_document_state s ON s.kind=? AND s.document_id=d.id WHERE d.id=?`).bind(kind,id).first();
+ return db.prepare(`SELECT d.* ,${kind==='page'? 'o.slug AS organization_slug, NOT ('+pageVisible('d')+') AS on_hold,':''}COALESCE(s.version,1) AS version,COALESCE(s.status,${kind==='page'?'d.status':"'published'"}) AS state_status,COALESCE(s.sources,'[]') AS sources FROM ${table} d ${kind==='page'?'LEFT JOIN organizations o ON o.id=d.organization_id':''} LEFT JOIN ra_document_state s ON s.kind=? AND s.document_id=d.id WHERE d.id=?`).bind(kind,id).first();
 }
 export async function canEdit(db,user,kind,doc){
  if(kind==='record')return isAdmin(user);
@@ -27,7 +29,7 @@ export async function requireDocument(db,user,kind,id,edit=false){
   const org=await organization(db,doc.organization_id);if(!org||org.deleted)fail(404,'Organization not found.');
  }
  if(edit){requireUser(user);if(!editable)fail(403,'You do not have permission to edit this record.');}
- else if(doc.state_status!=='published'&&!editable)fail(404,'Record not found.');
+ else if((doc.state_status!=='published'||doc.on_hold)&&!editable)fail(404,'Record not found.');
  return {...doc,can_edit:editable};
 }
 export function publicDocument(kind,doc){
@@ -54,6 +56,10 @@ export async function saveDocument(db,user,kind,body,id=null,{ownerAction}={}){
  else if(kind==='record'){if(!isAdmin(user))fail(403,'Only kaelzvx can create archive records.');}
  else {const org=await organization(db,orgId);if(!org||org.deleted)fail(404,'Organization not found.');if(!['owner','editor'].includes(await orgRole(db,user,org)))fail(403,'An organization owner or editor account is required.');}
  if(kind==='page'){
+  if(v.status==='published'){
+   if(old?.on_hold)fail(409,'This page is on a moderation hold. You can save a draft while it is reviewed.');
+   await requireAllowed(db,user,'publishing_blocked','This account can save drafts but cannot publish organization pages.');
+  }
   const duplicate=await db.prepare('SELECT id FROM pages WHERE organization_id=? AND slug=? AND id<>?').bind(orgId,v.slug,id||0).first();
   if(duplicate)fail(409,'That page URL is already used in this organization.');
  }
@@ -95,7 +101,10 @@ export async function documentList(db,user,filters={}){
  }else manage=filters.manage&&isAdmin(user);
  const state=`COALESCE(s.status,${kind==='page'?'d.status':"'published'"})`;
  if(manage){if(filters.status){if(!['draft','published','deleted'].includes(filters.status))fail(400,'Invalid status.');where.push(state+'=?');values.push(filters.status);}}
- else where.push(state+"='published'");
+ else {
+  where.push(state+"='published'");
+  if(kind==='page')where.push(pageVisible('d'));
+ }
  if(filters.category){if(kind!=='record')fail(400,'Collections apply to main archive records.');where.push('lower(d.category)=lower(?)');values.push(filters.category);}
  const q=String(filters.q||'').trim().slice(0,200);
  if(q){where.push("(d.title LIKE ? ESCAPE '\\' OR d.content LIKE ? ESCAPE '\\')");const like='%'+q.replace(/[\\%_]/g,'\\$&')+'%';values.push(like,like);}
@@ -103,6 +112,6 @@ export async function documentList(db,user,filters={}){
  const limit=bounded(filters.limit,30,100)||30,offset=bounded(filters.offset,0,100000);
  const from=`FROM ${table} d ${kind==='page'?'LEFT JOIN organizations o ON o.id=d.organization_id':''} LEFT JOIN ra_document_state s ON s.kind=? AND s.document_id=d.id LEFT JOIN ra_document_details md ON md.kind='${kind}' AND md.document_id=d.id`;
  const count=await db.prepare(`SELECT COUNT(*) AS total ${from} ${where.length?'WHERE '+where.join(' AND '):''}`).bind(...values).first();
- const list=await db.prepare(`SELECT d.*,${kind==='page'?'o.slug AS organization_slug,':''}md.summary,COALESCE(s.version,1) AS version,${state} AS state_status,COALESCE(s.sources,'[]') AS sources ${from} ${where.length?'WHERE '+where.join(' AND '):''} ORDER BY d.updated_at DESC,d.id DESC LIMIT ? OFFSET ?`).bind(...values,limit,offset).all();
+ const list=await db.prepare(`SELECT d.*,${kind==='page'?'o.slug AS organization_slug, NOT ('+pageVisible('d')+') AS on_hold,':''}md.summary,COALESCE(s.version,1) AS version,${state} AS state_status,COALESCE(s.sources,'[]') AS sources ${from} ${where.length?'WHERE '+where.join(' AND '):''} ORDER BY d.updated_at DESC,d.id DESC LIMIT ? OFFSET ?`).bind(...values,limit,offset).all();
  return {documents:list.results.map(x=>publicDocument(kind,{...x,can_edit:Boolean(manage)})),total:count.total,limit,offset};
 }

@@ -1,8 +1,9 @@
 import {mountEditor,safeHTML} from './editor.js';
-import {enhance,workspace,advancedSearch} from './workspace.js';
+import {enhance,workspace,advancedSearch,siteReaderTheme} from './workspace.js';
 import {codeSequence,watchCodeShortcut} from './code-shortcut.js';
 import {aiPrivacyPolicy} from './assistant-policy.js';
 import {promptHistoryPage} from './assistant-ui.js';
+import {publicDefaults} from './public-defaults.js';
 
 const main=document.getElementById('main');
 const CATEGORIES=['Government','Legislation','Business','Elections','People','Events','Organizations','Other Records'];
@@ -12,6 +13,7 @@ const slug=value=>String(value).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace
 const date=value=>value?(Number.isNaN(new Date(String(value)).getTime())?'Date unavailable':new Intl.DateTimeFormat('en-US',{dateStyle:'medium'}).format(new Date(String(value).includes('T')?value:String(value).replace(' ','T')+'Z'))):'—';
 const url=new URL(location.href),path=url.pathname.replace(/\/$/,'')||'/';
 let user=null,dirty=false;
+let site=publicDefaults;
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 async function api(path,options={}){
  let response;try{response=await fetch(path,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000),...options,headers:{'Content-Type':'application/json',...options.headers}});}catch(e){throw new Error(e.name==='TimeoutError'?'The server took too long. Your unsaved text is still in the editor.':'Could not reach the archive. Check your connection and retry.');}
@@ -19,7 +21,23 @@ async function api(path,options={}){
  if(!response.ok){const error=new Error(data.error||'The request failed.');error.status=response.status;error.message+=' (Request '+(response.headers.get('X-Request-ID')||'unavailable')+')';throw error;}return data;
 }
 const send=(path,body,method='POST')=>api(path,{method,body:JSON.stringify(body)});
-function title(value){document.title=value==='Redmont Archives'?value:value+' | Redmont Archives';}
+function title(value){document.title=value===site.siteName?value:value+' | '+site.siteName;}
+function presentSite(settings){
+ site={...publicDefaults,...settings};
+ if(site.siteName!==publicDefaults.siteName){
+  for(const name of document.querySelectorAll('[data-archive-name]'))name.textContent=site.siteName;
+ }
+ document.getElementById('archive-motto').textContent=site.footerMotto;
+ document.querySelector('nav a[href="/library"]').hidden=!site.showLibrary;
+ Object.assign(document.body.dataset,{accent:site.accent,readingWidth:site.readingWidth,readingScale:site.readingScale});
+ siteReaderTheme(site.defaultAppearance);
+ const notices=document.getElementById('service-announcements');
+ const messages=[site.maintenance?'Public submissions and archive edits are paused for maintenance.':'',site.announcement].filter(Boolean);
+ for(const message of messages){
+  const p=document.createElement('p');p.className='notice';p.textContent=message;notices.append(p);
+ }
+ notices.hidden=messages.length===0;
+}
 function page(content){main.innerHTML=`<div class="container section">${content}</div>`;}
 function errorMessage(error){return `<div class="notice form-error" role="alert">${esc(error.message)}</div>`;}
 function toast(message){const el=document.getElementById('toast');el.textContent=message;el.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.hidden=true,4500);}
@@ -42,15 +60,56 @@ function wireSearch(form,organization=null){
 }
 function searchForm(placeholder='Search names, records, or a question…',query=''){return `<form class="search-bar" role="search"><input name="q" type="search" aria-label="Search the archive" placeholder="${esc(placeholder)}" value="${esc(query)}" maxlength="200" required><button class="primary">Search archive</button></form>`;}
 async function home(){
- title('Redmont Archives');
- main.innerHTML=`<section class="hero"><div class="container hero-layout"><div><div class="eyebrow">Public records · Research · History</div><h1>The record of Redmont,<br><em>preserved for everyone.</em></h1><p>A shared home for the documents, organizations, and stories that make up our history.</p>${searchForm()}<div class="quick-links"><a href="/archive/all">Browse records</a><a href="/organizations">Explore organizations</a>${user?.archive_admin?'<a href="/edit?kind=record">Create record</a>':''}</div></div><div class="hero-plate" aria-hidden="true"><span class="seal">RA</span><span class="plate-label">THE REDMONT ARCHIVES</span></div></div></section><div class="container section"><div class="section-heading"><div><div class="eyebrow">The archive index</div><h2>Explore the collections</h2></div><p>Eight collections. One public record.</p></div><div class="grid">${CATEGORIES.map((c,i)=>`<a class="card" href="/archive/${slug(c)}"><span class="card-icon">${['§','¶','◇','✓','♙','◷','▤','≡'][i]}</span><span class="eyebrow">Collection ${String(i+1).padStart(2,'0')}</span><h3>${esc(c)}</h3><p>${descriptions[i]}</p><span class="card-link">View collection →</span></a>`).join('')}</div><div class="section-heading top-gap"><div><div class="eyebrow">Recently added</div><h2>From the archive</h2></div><a class="button small secondary" href="/archive/all">View all records →</a></div><div id="recent" class="document-list"><p class="muted">Loading records…</p></div><section id="about" class="split-section"><div><div class="eyebrow">An enduring public resource</div><h2>History is stronger<br>when we keep the record.</h2></div><div><p>Redmont Archives brings public documents and organization pages together in one searchable place. Published records remain accessible to everyone.</p><p>Organizations manage their own pages. Every saved edit has a revision history, so the record can be checked, corrected, and preserved.</p><a class="button small secondary" href="/create-organization">Add your organization →</a></div></section></div>`;
+ title(site.siteName);
+ const [heading, ...subheading] = site.heroHeading.split('\n');
+ const collections=site.showCollections?`
+  <div class="section-heading"><div><div class="eyebrow">The archive index</div><h2>Explore the collections</h2></div>
+   <p>Eight collections. One public record.</p></div>
+  <div class="grid">${CATEGORIES.map((c,i)=>`<a class="card" href="/archive/${slug(c)}">
+   <span class="card-icon">${['§','¶','◇','✓','♙','◷','▤','≡'][i]}</span><span class="eyebrow">Collection ${String(i+1).padStart(2,'0')}</span>
+   <h3>${esc(c)}</h3><p>${descriptions[i]}</p><span class="card-link">View collection →</span></a>`).join('')}</div>`:'';
+ main.innerHTML=`<section class="hero"><div class="container hero-layout"><div>
+  ${site.heroEyebrow?`<div class="eyebrow">${esc(site.heroEyebrow)}</div>`:''}
+  <h1>${esc(heading)}${subheading.length?`<br><em>${subheading.map(esc).join('<br>')}</em>`:''}</h1>
+  ${site.heroIntro?`<p>${esc(site.heroIntro)}</p>`:''}
+  ${searchForm()}<div class="quick-links"><a href="/archive/all">Browse records</a><a href="/organizations">Explore organizations</a>
+  ${user?.archive_admin?'<a href="/edit?kind=record">Create record</a>':''}</div></div>
+  <div class="hero-plate" aria-hidden="true"><span class="seal">RA</span><span class="plate-label">${esc(site.siteName.toUpperCase())}</span></div>
+ </div></section><div class="container section">
+  ${site.featuredRecord?'<section id="featured-record" class="featured-record" hidden></section>':''}
+  ${collections}
+  ${site.homeRecentCount?`<div class="section-heading top-gap"><div><div class="eyebrow">Recently added</div><h2>From the archive</h2></div>
+   <a class="button small secondary" href="/archive/all">View all records →</a></div>
+   <div id="recent" class="document-list"><p class="muted">Loading records…</p></div>`:''}
+  <section id="about" class="split-section"><div><div class="eyebrow">An enduring public resource</div><h2>History is stronger<br>when we keep the record.</h2></div>
+   <div><p>Redmont Archives brings public documents and organization pages together in one searchable place. Published records remain accessible to everyone.</p>
+   <p>Organizations manage their own pages. Every saved edit has a revision history, so the record can be checked, corrected, and preserved.</p>
+   ${site.organizationsOpen&&!site.maintenance?'<a class="button small secondary" href="/create-organization">Add your organization →</a>':''}</div></section>
+ </div>`;
  wireSearch(main.querySelector('form'));
- try{const data=await api('/api/documents?kind=record&limit=5');document.getElementById('recent').innerHTML=data.documents.length?data.documents.map(x=>row(x)).join(''):'<div class="empty">There are no published records yet.</div>';}catch(e){document.getElementById('recent').innerHTML=errorMessage(e);}
+ const featured=document.getElementById('featured-record');
+ const recent=document.getElementById('recent');
+ await Promise.all([
+  featured&&api('/api/documents/record/'+site.featuredRecord).then(({document:record})=>{
+   if(record.status!=='published')return;
+   featured.innerHTML='<h2>Featured record</h2>'+row(record);featured.hidden=false;
+  }).catch(()=>{}),
+  recent&&api('/api/documents?kind=record&limit='+site.homeRecentCount).then(({documents})=>{
+   recent.innerHTML=documents.length?documents.map(x=>row(x)).join(''):'<div class="empty">There are no published records yet.</div>';
+  }).catch(error=>{recent.innerHTML=errorMessage(error);})
+ ]);
  if(location.hash==='#about')document.getElementById('about').scrollIntoView();
 }
 async function auth(kind){
  const reset=kind==='reset',register=kind==='register',heading=reset?'Reset your password':register?'Create your account':'Welcome back';title(heading);
+ if(register&&(!site.registrationsOpen||site.maintenance)){
+  page('<div class="auth-card"><h1>Registrations are paused</h1><p>Existing accounts can still sign in.</p><a class="button primary" href="/login">Log in</a></div>');
+  return;
+ }
  page(`<div class="auth-card"><div class="eyebrow">Redmont Archives</div><h1>${heading}</h1><p class="muted">${reset?'Enter the recovery code you saved when creating your account or in account settings.':register?'Create an organization and help preserve the record.':'Log in to manage your organizations and records.'}</p><form id="auth-form"><label>Username<input name="username" autocomplete="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_-]+"></label>${reset?'<label>Recovery code<input name="recovery_code" autocomplete="off" required spellcheck="false"></label>':''}<label>${reset?'New password':'Password'}<input name="password" type="password" autocomplete="${register||reset?'new-password':'current-password'}" minlength="8" maxlength="256" required></label>${register||reset?'<label>Confirm password<input name="confirm" type="password" autocomplete="new-password" minlength="8" required></label>':''}<label class="check-label"><input type="checkbox" id="show-password"> Show password</label><p class="form-error" role="alert" id="auth-error"></p><button class="primary submit">${reset?'Reset password':register?'Create account':'Log in'}</button></form><div id="recovery-result"></div><p class="auth-bottom">${register?'<a href="/login">Already registered? Log in →</a>':reset?'<a href="/login">Back to log in →</a>':'<a href="/register">Create account</a> · <a href="/reset-password">Forgot password?</a>'}</p>${reset?'<p class="muted"><small>Existing account without a code? While logged in, generate one in Account → Password recovery. Accounts do not have verified email addresses, so an email address cannot be used to reset them.</small></p>':''}</div>`);
+ if(register&&site.signupReview){
+  document.getElementById('auth-form').insertAdjacentHTML('beforebegin','<p class="notice">New accounts require archive approval before sign-in.</p>');
+ }
  document.getElementById('show-password').onchange=e=>main.querySelectorAll('input[name=password],input[name=confirm]').forEach(x=>x.type=e.target.checked?'text':'password');
  document.getElementById('auth-form').onsubmit=async event=>{
   event.preventDefault();const form=event.currentTarget,data=Object.fromEntries(new FormData(form)),button=form.querySelector('button'),error=document.getElementById('auth-error');error.textContent='';
@@ -58,7 +117,18 @@ async function auth(kind){
   button.disabled=true;
   try{
    const result=await send('/api/'+(reset?'reset-password':kind),data);
-   if(register||reset){if(register)user=result.user;form.hidden=true;showRecovery(document.getElementById('recovery-result'),result.recovery_code,reset?'Password reset. Save your new code.':'Account created. Save your recovery code.');if(reset){main.querySelector('#recovery-result a').href='/login';main.querySelector('#recovery-result a').textContent='Log in';}}
+   if(register||reset){
+    if(register)user=result.user;
+    form.hidden=true;
+    const heading=reset?'Password reset. Save your new code.':result.pending?'Signup submitted for approval':'Account created. Save your recovery code.';
+    const host=document.getElementById('recovery-result');
+    showRecovery(host,result.recovery_code,heading);
+    if(result.pending){
+     const notice=document.createElement('p');notice.textContent='You can sign in once the archive owner approves your signup.';
+     host.querySelector('h2').after(notice);
+    }
+    if(reset||result.pending){host.querySelector('a').href='/login';host.querySelector('a').textContent='Log in';}
+   }
    else{const next=url.searchParams.get('next');location.href=next&&next.startsWith('/')&&!next.startsWith('//')&&!next.includes('\\')?next:'/account';}
   }catch(e){error.textContent=e.message;}finally{button.disabled=false;}
  };
@@ -69,6 +139,7 @@ async function listOrganizations(){
 }
 async function createOrganization(){
  if(!requireLogin())return;title('Create organization');
+ if(!site.organizationsOpen||site.maintenance){page('<h1>New organizations are paused</h1><a href="/organizations">Browse organizations</a>');return;}
  page(`<div class="auth-card"><div class="eyebrow">A home for your records</div><h1>Create organization</h1><form id="create-org"><label>Name<input name="name" maxlength="100" required></label><label>Organization URL<input name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" minlength="2" maxlength="100" required placeholder="example-organization"></label><label>Description<textarea name="description" rows="4" maxlength="2000"></textarea></label><p class="muted"><small>You become the owner and can invite editors from organization settings.</small></p><p class="form-error" role="alert"></p><button class="primary submit">Create organization</button></form></div>`);
  const form=document.getElementById('create-org');let touched=false;form.elements.slug.oninput=()=>touched=true;form.elements.name.oninput=()=>{if(!touched)form.elements.slug.value=slug(form.elements.name.value);};
  form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button');button.disabled=true;try{const result=await send('/api/organizations',Object.fromEntries(new FormData(form)));location.href='/organizations/'+result.organization.slug;}catch(e){form.querySelector('.form-error').textContent=e.message;button.disabled=false;}};
@@ -96,7 +167,7 @@ async function organizationSettings(host,org){
 async function auditList(host,path){const data=await api(path);host.innerHTML=data.events.length?data.events.map(e=>`<div class="audit-row">${esc(e.action.replace(/_/g,' '))} · ${esc(e.username||'Former account')}<small>${date(e.created_at)}${e.document_id?' · Record '+e.document_id:''}</small></div>`).join(''):'<p class="muted">No changes have been recorded yet.</p>';}
 async function displayDocument(data){
  const doc=data.document,org=data.organization;window.redmontDocument=doc;title(doc.title);
- page(`<div class="breadcrumbs"><a href="${org?'/organizations/'+esc(org.slug):'/archive/all'}">${org?esc(org.name):'Archive'}</a> / ${esc(doc.title)}</div><div class="document-heading"><div><span class="eyebrow">${esc(doc.category||org?.name||'Organization page')}</span><h1>${esc(doc.title)}</h1>${doc.status!=='published'?badge(doc.status):''}<p class="document-meta">Updated ${date(doc.updated_at)}${doc.can_edit?' · Revision '+doc.version:''}</p></div><div class="actions inline"><button class="small secondary" id="print-record">Print / PDF</button><button class="small secondary" id="copy-link">Copy link</button>${doc.can_edit?`<a class="button small primary" href="/edit?kind=${doc.kind}&id=${doc.id}">Edit record</a>`:''}</div></div><article class="paper richtext" id="record-content"></article>${doc.sources.length?'<section><h2 class="top-gap">Sources</h2>'+sourceList(doc.sources)+'</section>':''}`);
+ page(`<div class="breadcrumbs"><a href="${org?'/organizations/'+esc(org.slug):'/archive/all'}">${org?esc(org.name):'Archive'}</a> / ${esc(doc.title)}</div><div class="document-heading"><div><span class="eyebrow">${esc(doc.category||org?.name||'Organization page')}</span><h1>${esc(doc.title)}</h1>${doc.on_hold?'<span class="badge">Page on hold</span>':doc.status!=='published'?badge(doc.status):''}<p class="document-meta">Updated ${date(doc.updated_at)}${doc.can_edit?' · Revision '+doc.version:''}</p></div><div class="actions inline"><button class="small secondary" id="print-record">Print / PDF</button><button class="small secondary" id="copy-link">Copy link</button>${doc.can_edit?`<a class="button small primary" href="/edit?kind=${doc.kind}&id=${doc.id}">Edit record</a>`:''}</div></div><article class="paper richtext" id="record-content"></article>${doc.sources.length?'<section><h2 class="top-gap">Sources</h2>'+sourceList(doc.sources)+'</section>':''}`);
  const content=document.getElementById('record-content');content.innerHTML=safeHTML(doc.content);content.querySelectorAll('input').forEach(x=>x.disabled=true);document.getElementById('print-record').onclick=()=>window.print();document.getElementById('copy-link').onclick=()=>copy(location.href);
 }
 async function account(){
@@ -161,10 +232,11 @@ async function editDocument(){
  await loadHistory();
 }
 async function start(){
+ const presentation=api('/api/site').then(presentSite).catch(()=>{});
  try{
-  const session=await api('/api/me');user=session.user;window.redmontUser=user;
-  if(user)document.getElementById('account-nav').innerHTML=`<a class="button small secondary" href="/account">${esc(user.username)}</a>`;
- }catch(e){if(!['/','/login','/register','/reset-password','/ai-privacy'].includes(path)){page(errorMessage(e));return;}}
+  const [session]=await Promise.all([api('/api/me'),presentation]);user=session.user;window.redmontUser=user;
+  if(user)document.getElementById('account-nav').innerHTML=`${user.staff_access?'<a class="button small secondary" href="/staff">Staff desk</a>':''}<a class="button small secondary" href="/account">${esc(user.username)}</a>`;
+ }catch(e){await presentation;if(!['/','/login','/register','/reset-password','/ai-privacy'].includes(path)){page(errorMessage(e));return;}}
  try{
   if(path==='/')return await home();
   if(path==='/login')return await auth('login');
@@ -191,5 +263,5 @@ watchCodeShortcut(async () => {
   location.assign(open);
  }catch(error){toast(error.message);}
 });
-enhance({api,send,esc,toast,download,copy,getUser:()=>user});
+enhance({api,send,esc,toast,download,copy,getUser:()=>user,getSite:()=>site});
 start();

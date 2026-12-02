@@ -7,9 +7,11 @@ import {hashPassword,digest,sessionFor} from '../src/security.js';
 import {cleanContent,plainText} from '../src/content.js';
 import {saveDocument,rawDocument} from '../src/documents.js';
 import {assistantNoticeVersion} from '../src/assistant-policy.js';
+import {ensureDatabase} from '../src/schema.js';
 
 async function fixture(){
  const db=openDatabase();
+ await ensureDatabase(db);
  const password='Strong-Archive-Password1!';
  for(const username of ['kaelzvx','owner','editor','viewer','outsider']){
   const result=db.prepare('INSERT INTO users(username,password_hash) VALUES(?,?)').bind(username,await hashPassword(password)).run();

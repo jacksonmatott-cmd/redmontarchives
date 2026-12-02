@@ -7,6 +7,11 @@ import {CATEGORIES,cleanContent,parseSources} from './content.js';
 import {ensureDatabase} from './schema.js';
 import {VERSION} from './version.js';
 import {extendedRoute} from './extended-api.js';
+import {staffDeskAPI} from './admin-controls-api.js';
+import {requireAllowed} from './moderation-controls.js';
+import {publicSiteSettings, siteSettings} from './site-settings.js';
+import {journalResponse, publicAction} from './service-journal.js';
+import {enforcePublicServices} from './service-controls.js';
 
 const positive=value=>{const n=Number(value);if(!Number.isSafeInteger(n)||n<1)fail(400,'Invalid record ID.');return n;};
 async function ownerOnly(db,user,org){requireUser(user);if(!org)fail(404,'Organization not found.');if(await orgRole(db,user,org)!=='owner')fail(403,'Only the organization owner can do this.');}
@@ -14,7 +19,13 @@ async function orgList(db,user,mine=false){
  const results=await db.prepare(`SELECT o.*,COALESCE(s.deleted,0) AS deleted FROM organizations o LEFT JOIN ra_org_state s ON s.organization_id=o.id ${mine?'WHERE (o.owner_user_id=? OR EXISTS(SELECT 1 FROM ra_org_roles r WHERE r.organization_id=o.id AND r.user_id=?))':'WHERE COALESCE(s.deleted,0)=0'} ORDER BY o.name LIMIT 500`).bind(...(mine?[user.id,user.id]:[])).all();
  return Promise.all(results.results.map(async org=>({...org,role:await orgRole(db,user,org)})));
 }
-export async function api(request,env){
+export async function api(request,env,requestId){
+ const context={requestId};
+ const response=await handleAPI(request,env,context);
+ if(context.settings)await journalResponse(env.DB,context,response);
+ return response;
+}
+async function handleAPI(request,env,context){
  try{
   if(!env.DB)fail(503,'The archive database is not connected. Bind your D1 database as DB in Cloudflare Pages settings.');
   const db=env.DB,url=new URL(request.url),path=url.pathname.replace(/\/$/,''),method=request.method;
@@ -22,14 +33,22 @@ export async function api(request,env){
   if(['POST','PUT','PATCH','DELETE'].includes(method)){checkOrigin(request);body=await readBody(request);}
   else if(!['GET','HEAD'].includes(method))fail(405,'Method not allowed.');
   await ensureDatabase(db);
+  const {values:settings}=await siteSettings(db);
+  const operation=publicAction(path,method,body);
+  Object.assign(context,{settings,operation});
+  enforcePublicServices(settings,operation,path,method);
+  if(path==='/api/site'&&method==='GET')return json(await publicSiteSettings(db,settings));
   const user=await currentUser(request,db);
-  const auth=await authRoute(path,request,db,user,body);if(auth)return auth;
+  context.actorId=user?.id;
+  if(path.startsWith('/api/staff/'))return await staffDeskAPI(env,method,path.slice('/api/staff'.length),body,url.searchParams,user);
+  const auth=await authRoute(path,request,db,user,body,context);if(auth)return auth;
   const extended=await extendedRoute(path,request,db,user,body,url);if(extended)return extended;
   if(path==='/api/health'&&method==='GET'){
    await db.prepare('SELECT 1 FROM ra_document_state LIMIT 1').all();return json({ok:true,version:VERSION,database:'ready'});
   }
   if(path==='/api/categories'&&method==='GET')return json({categories:CATEGORIES});
   if(path==='/api/ai-access'&&method==='GET'){
+   if(settings.maintenance)return json({allowed:false,authenticated:Boolean(user),reason:'The archive assistant is paused for maintenance.'});
    const {status,...access}=await assistantAccess(env,user);
    return json({...access,authenticated:Boolean(user)});
   }
@@ -40,7 +59,9 @@ export async function api(request,env){
    return json({success:true,organizations:await orgList(db,user,mine)});
   }
   if((path==='/api/organizations'||path==='/api/create-organization')&&method==='POST'){
-   requireUser(user);await rateLimit(db,request,'create-org',15,3600,String(user.id));
+   requireUser(user);
+   await requireAllowed(db,user,'creation_blocked','This account cannot create organizations.');
+   await rateLimit(db,request,'create-org',15,3600,String(user.id));
    const name=String(body.name||'').trim(),description=String(body.description||'').trim(),slug=String(body.slug||name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')).trim().toLowerCase();
    if(!name||name.length>100||description.length>2000||!(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))||slug.length<2||slug.length>100)fail(400,'Enter a name, description and a valid organization URL.');
    if(/^\d+$/.test(slug))fail(400,'The organization URL must include at least one letter.');
@@ -139,7 +160,7 @@ export async function api(request,env){
   if((path==='/api/search'||path==='/api/organization-search')&&method==='GET'){
    let org=null;if(url.searchParams.get('organization')){org=await organization(db,url.searchParams.get('organization'),'slug');if(!org||org.deleted)fail(404,'Organization not found.');}
    const all=await search(db,url.searchParams.get('q'),org,500,Object.fromEntries(url.searchParams));
-   const offset=Math.max(0,Math.min(10000,Math.floor(Number(url.searchParams.get('offset'))||0))),limit=Math.max(1,Math.min(100,Math.floor(Number(url.searchParams.get('limit'))||30)));
+   const offset=Math.max(0,Math.min(10000,Math.floor(Number(url.searchParams.get('offset'))||0))),limit=Math.max(1,Math.min(100,Math.floor(Number(url.searchParams.get('limit'))||settings.searchPageSize)));
    return json({query:url.searchParams.get('q')||'',organization:org,results:all.slice(offset,offset+limit),total:all.length,offset,limit});
   }
   if((path==='/api/ask'||path==='/api/organization-ai')&&method==='POST'){

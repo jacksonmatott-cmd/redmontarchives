@@ -4,6 +4,8 @@ import {publicIndex} from './extended-api.js';
 import {escapeHTML} from './content.js';
 import {codeRoute,isCodeRoute} from './code-routes.js';
 import {archiveCSP,archivePermissions} from './response-policy.js';
+import {siteSettings} from './site-settings.js';
+import {staffDeskPage, isStaffDeskPage} from './controls-pages.js';
 
 const aliases={
  '/index.html':'/','/login.html':'/login','/register.html':'/register','/signup.html':'/register','/signup':'/register',
@@ -16,11 +18,13 @@ export default {async fetch(request,env,ctx){
  const staticPath=decoded.replace(/[\\/]+/g,'/').toLowerCase();
  if(/(?:^|\/)(?:_worker\.js|upload-readme\.txt)(?:\/|$)/.test(staticPath)||/^\/(?:source|src|tools|tests|migrations|docs|runner|node_modules)(?:\/|$)/.test(staticPath)||staticPath.split('/').some(x=>x.startsWith('.'))||/^\/(?:package(?:-lock)?\.json|AGENTS\.md|CHECKSUMS\.txt|BUILD-INFO\.json|build\.mjs)$/.test(decoded))response=new Response('Page not found.',{status:404,headers:{'Content-Type':'text/plain; charset=utf-8'}});
  else if(isCodeRoute(decoded))response=await codeRoute(request,env,decoded);
+ else if(isStaffDeskPage(decoded))response=await staffDeskPage(request,env,decoded);
  else if(!path.startsWith('/api/')&&!['GET','HEAD'].includes(request.method))response=new Response('Method not allowed.',{status:405,headers:{Allow:'GET, HEAD'}});
- else if(path.startsWith('/api/'))response=await api(request.method==='HEAD'?new Request(request,{method:'GET'}):request,env);
+ else if(path.startsWith('/api/'))response=await api(request.method==='HEAD'?new Request(request,{method:'GET'}):request,env,requestId);
  else if(['/feed.xml','/sitemap.xml'].includes(path)){
   try{if(!env.DB)throw new Error('Database unavailable');await ensureDatabase(env.DB);const docs=await publicIndex(env.DB),origin=url.origin;
-   const xml=path==='/sitemap.xml'?'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+['/','/organizations','/archive/all',...docs.map(d=>d.url)].map(p=>'<url><loc>'+escapeHTML(origin+p)+'</loc></url>').join('')+'</urlset>':'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Redmont Archives</title><link>'+escapeHTML(origin)+'</link><description>Latest published archive records</description>'+docs.slice(0,50).map(d=>'<item><title>'+escapeHTML(d.title)+'</title><link>'+escapeHTML(origin+d.url)+'</link><guid>'+escapeHTML(origin+d.url)+'</guid><description>'+escapeHTML(d.excerpt)+'</description></item>').join('')+'</channel></rss>';
+   const {values:settings}=await siteSettings(env.DB);
+   const xml=path==='/sitemap.xml'?'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+['/','/organizations','/archive/all',...docs.map(d=>d.url)].map(p=>'<url><loc>'+escapeHTML(origin+p)+'</loc></url>').join('')+'</urlset>':'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>'+escapeHTML(settings.siteName)+'</title><link>'+escapeHTML(origin)+'</link><description>Latest published archive records</description>'+docs.slice(0,settings.rssItems).map(d=>'<item><title>'+escapeHTML(d.title)+'</title><link>'+escapeHTML(origin+d.url)+'</link><guid>'+escapeHTML(origin+d.url)+'</guid><description>'+escapeHTML(d.excerpt)+'</description></item>').join('')+'</channel></rss>';
    response=new Response(xml,{headers:{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'no-cache'}});
   }catch{response=new Response('Archive feed temporarily unavailable.',{status:503});}
  }

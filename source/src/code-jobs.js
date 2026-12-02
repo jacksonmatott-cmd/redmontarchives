@@ -2,6 +2,7 @@ import languages from '../runner/languages.json' with {type: 'json'};
 import {digest, fail, token} from './security.js';
 import {equal, seal, unseal} from './code-crypto.js';
 import {codeAudit, decodeContent, getRevision, uuidPattern} from './code-projects.js';
+import {siteSettings} from './site-settings.js';
 
 const queueLifetime = 2 * 60_000;
 const leaseLifetime = 90_000;
@@ -26,6 +27,7 @@ export async function runnerStatus(db, env) {
 }
 
 export async function queueRun(db, env, keys, project, body) {
+  if (!(await siteSettings(db)).values.runnerJobsOpen) fail(503, 'New external runner jobs are paused.');
   const runtime = Object.hasOwn(languages, body.language) && languages[body.language];
   if (!runtime?.run) fail(400, 'Choose an installed runner language.');
   const selected = project.files.find(file => file.id === body.fileId);

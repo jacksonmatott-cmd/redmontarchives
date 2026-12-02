@@ -1,5 +1,6 @@
 import {plainText,parseSources} from './content.js';
 import {fail} from './security.js';
+import {pageVisible} from './documents.js';
 
 export async function search(db,query,org=null,limit=30,filters={}){
  const q=String(query||'').trim().slice(0,200);
@@ -15,7 +16,7 @@ export async function search(db,query,org=null,limit=30,filters={}){
   if(org)params.push(org.id);
   const records=await db.prepare(kind==='record'?
    `SELECT d.id,d.title,d.category,d.content,d.updated_at,md.tags,md.summary,COALESCE(s.sources,'[]') AS sources FROM archive_records d LEFT JOIN ra_document_state s ON s.kind='record' AND s.document_id=d.id LEFT JOIN ra_document_details md ON md.kind='record' AND md.document_id=d.id WHERE COALESCE(s.status,'published')='published' AND (${predicates.join(' OR ')}) ORDER BY d.updated_at DESC,d.id DESC LIMIT 100`:
-   `SELECT d.id,d.title,d.slug,d.content,d.updated_at,o.slug AS organization_slug,o.name AS organization_name,md.tags,md.summary,COALESCE(s.sources,'[]') AS sources FROM pages d JOIN organizations o ON o.id=d.organization_id LEFT JOIN ra_org_state os ON os.organization_id=o.id LEFT JOIN ra_document_state s ON s.kind='page' AND s.document_id=d.id LEFT JOIN ra_document_details md ON md.kind='page' AND md.document_id=d.id WHERE COALESCE(s.status,d.status)='published' AND COALESCE(os.deleted,0)=0 AND (${predicates.join(' OR ')}) ${org?'AND d.organization_id=?':''} ORDER BY d.updated_at DESC,d.id DESC LIMIT 100`).bind(...params).all();
+   `SELECT d.id,d.title,d.slug,d.content,d.updated_at,o.slug AS organization_slug,o.name AS organization_name,md.tags,md.summary,COALESCE(s.sources,'[]') AS sources FROM pages d JOIN organizations o ON o.id=d.organization_id LEFT JOIN ra_org_state os ON os.organization_id=o.id LEFT JOIN ra_document_state s ON s.kind='page' AND s.document_id=d.id LEFT JOIN ra_document_details md ON md.kind='page' AND md.document_id=d.id WHERE COALESCE(s.status,d.status)='published' AND COALESCE(os.deleted,0)=0 AND ${pageVisible('d')} AND (${predicates.join(' OR ')}) ${org?'AND d.organization_id=?':''} ORDER BY d.updated_at DESC,d.id DESC LIMIT 100`).bind(...params).all();
   for(const r of records.results){
    if(filters.category&&kind==='page')continue;
    if(filters.category&&r.category!==filters.category)continue;
