@@ -160,7 +160,10 @@ async function changeLeave(db,id,body,a){
 }
 async function shifts(db,a,body,method){
  staffOnly(a);
- if(method==='GET')return {items:(await db.prepare(`SELECT s.*,u.username FROM ra_staff_shifts s JOIN users u ON u.id=s.user_id WHERE ${a.manage?'1=1':'s.user_id=?'} ORDER BY s.id DESC LIMIT 100`).bind(...(a.manage?[]:[a.user.id])).all()).results};
+ if(method==='GET')return {
+  open_shift:await db.prepare('SELECT * FROM ra_staff_shifts WHERE user_id=? AND ended_at IS NULL').bind(a.user.id).first(),
+  items:(await db.prepare(`SELECT s.*,u.username FROM ra_staff_shifts s JOIN users u ON u.id=s.user_id WHERE ${a.manage?'1=1':'s.user_id=?'} ORDER BY s.id DESC LIMIT 100`).bind(...(a.manage?[]:[a.user.id])).all()).results
+ };
  const action=choose(body.action,{start:1,stop:1},'shift action');if(action==='start')await onDuty(db,a);
  const at=Date.now();let result;
  if(action==='start')result=await db.prepare(`INSERT INTO ra_staff_shifts(user_id,started_at) SELECT ?,? WHERE ${guard(a,'staff')} AND NOT EXISTS(SELECT 1 FROM ra_staff_shifts WHERE user_id=? AND ended_at IS NULL)`).bind(a.user.id,at,a.user.id).run();

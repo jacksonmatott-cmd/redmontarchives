@@ -150,3 +150,12 @@ test('a downgraded issuer cannot use an idempotent retry to retrieve a classifie
  f.db.prepare('UPDATE ra_mod_permissions SET can_manage=0 WHERE user_id=?').bind(f.users.manager.id).run();
  ok(await f.create({mutation_id:key},'manager'),404);
 });
+test('a manager can still clock out when newer team history pushes the open shift off the page',async t=>{
+ const f=await fixture(t);ok(await f.post('/shifts',{action:'start'},'manager'));
+ const open=f.db.prepare('SELECT id FROM ra_staff_shifts WHERE user_id=? AND ended_at IS NULL').bind(f.users.manager.id).first();
+ for(let n=0;n<101;n++)f.db.prepare('INSERT INTO ra_staff_shifts(user_id,started_at,ended_at) VALUES(?,?,?)').bind(f.users.mod.id,Date.now()-60000,Date.now()).run();
+ const r=ok(await f.call('/api/mod/shifts',{user:'manager'}));assert.equal(r.items.length,100);assert.equal(r.items.some(s=>s.id===open.id),false);assert.equal(r.open_shift.id,open.id);
+ assert.equal(ok(await f.call('/api/mod/shifts',{user:'editor'})).open_shift,null);
+ ok(await f.post('/shifts',{action:'stop',note:'Closed through the separate open-shift control.'},'manager'));
+ assert.equal(ok(await f.call('/api/mod/shifts',{user:'manager'})).open_shift,null);
+});
