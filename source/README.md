@@ -1,3 +1,9 @@
+# Redmont Archives 2.6
+
+Open **Staff Operations** from the Archives navigation or `/moderation`. See [the moderation guide](docs/MODERATION.md). The release adds 43 moderation/log types, a case log with evidence and immutable history, classified records and owner locks, account restrictions with expiry/revocation, independent appeals, staff leave, shifts, coverage, departments, quotas, and owner-managed case permissions. Existing archive and developer tools remain available.
+
+The production bundles are committed at the repository root and in `dist/`. `npm run release` tests, rebuilds and synchronizes them for the existing GitHub → Cloudflare deployment. No DNS change, new secret, external integration, or manual SQL step is needed.
+
 # Redmont Archives 2.5
 
 **Admin tools → Advanced controls** contains 65 controls across Customization, Moderation, Logging, Staffing, and Services. These cover public appearance, signup review, page holds, the service journal, staff assignments and permissions, maintenance, and operational diagnostics. The older administration views remain available from **Admin tools**.

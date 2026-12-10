@@ -7,7 +7,9 @@ import {pathToFileURL} from 'node:url';
 const worker = (await import(pathToFileURL(resolve(process.env.REDMONT_ASSETS || 'dist', '_worker.js')))).default;
 
 const db=openDatabase(process.env.REDMONT_LOCAL_DB||'.local/redmont.sqlite');
-const port=+(process.env.PORT||8788),assetRoot=resolve(process.env.REDMONT_ASSETS || 'dist');
+const portArg=process.argv.indexOf('--port');
+const port=+(portArg>=0?process.argv[portArg+1]:(process.env.PORT||8788)),assetRoot=resolve(process.env.REDMONT_ASSETS || 'dist');
+if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Choose a port from 1 to 65535.');
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.ico':'image/x-icon','.json':'application/json','.txt':'text/plain; charset=utf-8'};
 const env={DB:db,REDMONT_CODE_WORKSPACE:process.env.REDMONT_CODE_WORKSPACE,REDMONT_CODE_KEY:process.env.REDMONT_CODE_KEY,
  REDMONT_CODE_PASSWORD_HASH:process.env.REDMONT_CODE_PASSWORD_HASH,REDMONT_CODE_RUNNER_HASH:process.env.REDMONT_CODE_RUNNER_HASH,GROQ_API_KEY:process.env.GROQ_API_KEY,GROQ_MODEL:process.env.GROQ_MODEL,ASSETS:{async fetch(request){
@@ -22,7 +24,9 @@ const server=createServer(async(req,res)=>{
   const headers=new Headers();for(const [key,value] of Object.entries(req.headers))if(value)headers.set(key,Array.isArray(value)?value.join(', '):value);
   // Never trust an incoming client IP override in local preview.
   headers.set('CF-Connecting-IP',req.socket.remoteAddress||'127.0.0.1');
-  const request=new Request(`http://127.0.0.1:${port}${req.url}`,{method:req.method,headers,...(!['GET','HEAD'].includes(req.method)?{body:Buffer.concat(pieces)}:{})});
+  const host=req.headers['x-forwarded-host']||req.headers.host||`127.0.0.1:${port}`;
+  const protocol=req.headers['x-forwarded-proto']==='https'?'https':'http';
+  const request=new Request(`${protocol}://${host}${req.url}`,{method:req.method,headers,...(!['GET','HEAD'].includes(req.method)?{body:Buffer.concat(pieces)}:{})});
   const response=await worker.fetch(request,env,{});res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));
  }catch(e){console.error(e.message);res.writeHead(500);res.end('Local preview failed. Check the server window.');}
 });

@@ -84,5 +84,22 @@ export const migrations = [
       "CREATE INDEX IF NOT EXISTS ra_service_events_repeat ON ra_service_events(family,event,status,occurred_at DESC)",
       "ALTER TABLE ra_code_audit ADD COLUMN actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL"
     ]
+  },
+  {
+    "id": "006-moderation-desk.sql",
+    "checksum": "f65f7e0f75b1e3a700691b87da2dc72239d46445af6fd43bbbdae69dbf7eeb2a",
+    "statements": [
+      "CREATE TABLE IF NOT EXISTS ra_mod_permissions (\n user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,\n can_issue INTEGER NOT NULL DEFAULT 0 CHECK(can_issue IN (0,1)),\n can_manage INTEGER NOT NULL DEFAULT 0 CHECK(can_manage IN (0,1)),\n weekly_minutes INTEGER NOT NULL DEFAULT 0 CHECK(weekly_minutes BETWEEN 0 AND 10080),\n department TEXT NOT NULL DEFAULT ''\n)",
+      "CREATE TABLE IF NOT EXISTS ra_mod_cases (\n id INTEGER PRIMARY KEY AUTOINCREMENT,\n mutation_id TEXT NOT NULL UNIQUE,\n subject_user_id INTEGER REFERENCES users(id),\n subject TEXT NOT NULL,\n scope TEXT NOT NULL CHECK(scope IN ('archive','roblox','discord','staff')),\n type TEXT NOT NULL,\n reason TEXT NOT NULL,\n evidence_json TEXT NOT NULL DEFAULT '[]',\n private_note TEXT NOT NULL DEFAULT '',\n rule TEXT NOT NULL DEFAULT '',\n discretionary TEXT NOT NULL DEFAULT '',\n classified INTEGER NOT NULL DEFAULT 0 CHECK(classified IN (0,1)),\n locked INTEGER NOT NULL DEFAULT 0 CHECK(locked IN (0,1)),\n status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),\n execution TEXT NOT NULL DEFAULT 'recorded' CHECK(execution IN ('recorded','enforced','confirmed')),\n issued_by INTEGER NOT NULL REFERENCES users(id),\n created_at INTEGER NOT NULL,\n expires_at INTEGER,\n version INTEGER NOT NULL DEFAULT 1\n)",
+      "CREATE INDEX IF NOT EXISTS ra_mod_cases_subject ON ra_mod_cases(subject_user_id,id DESC)",
+      "CREATE INDEX IF NOT EXISTS ra_mod_cases_scope ON ra_mod_cases(scope,type,status,expires_at)",
+      "CREATE TABLE IF NOT EXISTS ra_mod_events (\n id INTEGER PRIMARY KEY AUTOINCREMENT,\n case_id INTEGER NOT NULL REFERENCES ra_mod_cases(id),\n actor_user_id INTEGER NOT NULL REFERENCES users(id),\n action TEXT NOT NULL,\n note TEXT NOT NULL,\n occurred_at INTEGER NOT NULL,\n version INTEGER NOT NULL,\n UNIQUE(case_id,version)\n)",
+      "CREATE TABLE IF NOT EXISTS ra_mod_appeals (\n id INTEGER PRIMARY KEY AUTOINCREMENT,\n case_id INTEGER NOT NULL REFERENCES ra_mod_cases(id),\n user_id INTEGER NOT NULL REFERENCES users(id),\n message TEXT NOT NULL,\n status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','rejected')),\n decision TEXT NOT NULL DEFAULT '',\n reviewer_user_id INTEGER REFERENCES users(id),\n created_at INTEGER NOT NULL,\n reviewed_at INTEGER,\n version INTEGER NOT NULL DEFAULT 1\n)",
+      "CREATE UNIQUE INDEX IF NOT EXISTS ra_mod_pending_appeal ON ra_mod_appeals(case_id,user_id) WHERE status='pending'",
+      "CREATE TABLE IF NOT EXISTS ra_staff_leave (\n id INTEGER PRIMARY KEY AUTOINCREMENT,\n user_id INTEGER NOT NULL REFERENCES users(id),\n kind TEXT NOT NULL CHECK(kind IN ('loa','reduced','minor-forced','major-forced')),\n requested_by INTEGER NOT NULL REFERENCES users(id),\n starts_at INTEGER NOT NULL,\n ends_at INTEGER NOT NULL,\n reason TEXT NOT NULL,\n status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','denied','cancelled','ended')),\n decision TEXT NOT NULL DEFAULT '',\n reviewer_user_id INTEGER REFERENCES users(id),\n created_at INTEGER NOT NULL,\n version INTEGER NOT NULL DEFAULT 1,\n CHECK(ends_at>starts_at)\n)",
+      "CREATE INDEX IF NOT EXISTS ra_staff_leave_user ON ra_staff_leave(user_id,status,starts_at,ends_at)",
+      "CREATE TABLE IF NOT EXISTS ra_staff_shifts (\n id INTEGER PRIMARY KEY AUTOINCREMENT,\n user_id INTEGER NOT NULL REFERENCES users(id),\n started_at INTEGER NOT NULL,\n ended_at INTEGER,\n note TEXT NOT NULL DEFAULT ''\n)",
+      "CREATE UNIQUE INDEX IF NOT EXISTS ra_staff_open_shift ON ra_staff_shifts(user_id) WHERE ended_at IS NULL"
+    ]
   }
 ];

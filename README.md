@@ -1,4 +1,9 @@
-# Redmont Archives 2.3
+# Redmont Archives 2.6
+
+**Staff Operations** is available at `/moderation` from the Archives account navigation. It includes the BloxCord-inspired staff dashboard, a 43-type action catalog covering the public BloxCord log types and both supplied Stateview punishment guides, evidence-linked cases, independent appeals, staff leave, shift tracking, departments, quotas, and owner-managed permissions. Existing moderator staff can issue standard entries; only the owner grants managers. Use your existing Archives account. No new secret or service connection is required.
+
+Archive restrictions are enforced here. Roblox and Discord actions are staff records and do not execute external commands. Database migration `006-moderation-desk.sql` upgrades the existing DB automatically. The same Cloudflare project, custom domain, and GitHub deployment path remain in place. See [the moderation guide](source/docs/MODERATION.md) for permissions, reference sources, and operating boundaries.
+
 
 This repository updates the existing Cloudflare Pages project for **redmontarchives.com**. Keep the current project, custom domain, DNS records and D1 binding named `DB`.
 

@@ -1,5 +1,6 @@
 import {adminPageRows, applyAdminChange, beforeId, booleanField, positiveId, textField} from './admin-data.js';
 import {archiveOwner, fail, isAdmin} from './security.js';
+import {sanctionSQL,leaveSQL,accountAccessSQL} from './sanctions.js';
 
 const accountPermissions = {
   'organization-creation-permission': 'creation_blocked',
@@ -29,6 +30,8 @@ export async function requireAllowed(db, user, permission, message) {
   if (!Object.values(accountPermissions).includes(permission)) throw new Error('Invalid moderation policy');
   const row = await db.prepare('SELECT ' + permission + ' AS blocked FROM ra_moderation_accounts WHERE user_id=?').bind(user.id).first();
   if (row?.blocked) fail(403, message);
+  const action={creation_blocked:'organization-restriction',publishing_blocked:'publishing-restriction',corrections_blocked:'correction-restriction'}[permission];
+  if(action&&!await db.prepare(`SELECT id FROM users u WHERE u.id=? AND ${sanctionSQL('u',[action])}`).bind(user.id).first())fail(403,message);
 }
 
 export async function moderateAccount(db, action, body) {
@@ -100,7 +103,7 @@ function assignedGuard(correctionId, actor, permission) {
   const gate = staffCorrectionPermissions[permission] || "s.role IN ('moderator','editorial')";
   return [`EXISTS(SELECT 1 FROM ra_staff s JOIN ra_correction_work w ON w.assigned_user_id=s.user_id
     LEFT JOIN ra_account_controls a ON a.user_id=s.user_id
-    WHERE w.correction_id=? AND s.user_id=? AND s.state='active' AND COALESCE(a.suspended,0)=0 AND ${gate})`,
+    WHERE w.correction_id=? AND s.user_id=? AND s.state='active' AND COALESCE(a.suspended,0)=0 AND ${accountAccessSQL('s','user_id')} AND ${leaveSQL('s','user_id')} AND ${gate})`,
     [correctionId, actor.id]];
 }
 

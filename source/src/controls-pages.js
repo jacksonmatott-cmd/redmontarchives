@@ -16,7 +16,7 @@ const staffPath = '/staff';
 export function controlsMarkup(owner) {
   return `<main class="admin-main controls-main" id="control-desk"
     data-mode="${owner ? 'owner' : 'staff'}" data-endpoint="${owner ? codeAPI + '/admin/controls' : '/api/staff'}">
-    <h1>${owner ? 'Advanced controls' : 'Staff desk'}</h1>
+    <h1>${owner ? 'Advanced controls' : 'Staff desk'}</h1><p><a href="/moderation">Open Staff Operations: logbook, leave and shifts</a></p>
     ${owner ? `<nav id="control-nav" aria-label="Control sections">${Object.entries(controlSections).map(([key, title]) =>
       `<button type="button" data-section="${key}">${title}</button>`).join('')}</nav>` : ''}
     <p id="control-feedback" role="status"></p>
