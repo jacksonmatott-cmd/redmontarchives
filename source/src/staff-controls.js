@@ -1,6 +1,7 @@
 import {adminPageRows, applyAdminChange, beforeId, booleanField, choiceField, positiveId, textField} from './admin-data.js';
 import {staffAvailability, staffRoles} from './control-catalog.js';
 import {fail, isAdmin} from './security.js';
+import {accountAccessSQL,leaveSQL} from './sanctions.js';
 
 const eligibleAccount = "COALESCE(a.suspended,0)=0 AND COALESCE(m.signup,'approved')='approved'";
 const accountJoins = `LEFT JOIN ra_account_controls a ON a.user_id=u.id
@@ -13,10 +14,10 @@ const permissions = {
 };
 
 export async function activeStaff(db, user) {
-  if (!user) return null;
+  if (!user || user.restricted) return null;
   return db.prepare(`SELECT u.id,u.username,s.role,s.title,s.availability,s.may_resolve,s.may_hold,s.may_export
     FROM users u JOIN ra_staff s ON s.user_id=u.id ${accountJoins}
-    WHERE u.id=? AND s.state='active' AND ${eligibleAccount}`).bind(user.id).first();
+    WHERE u.id=? AND s.state='active' AND ${eligibleAccount} AND ${accountAccessSQL('u')}`).bind(user.id).first();
 }
 
 export function staffDirectory(db, filters) {
@@ -55,7 +56,7 @@ async function assignCorrection(db, action, body) {
   const statement = db.prepare(`INSERT INTO ra_correction_work(correction_id,assigned_user_id)
     SELECT c.id,u.id FROM ra_corrections c CROSS JOIN users u JOIN ra_staff s ON s.user_id=u.id ${accountJoins}
     WHERE c.id=? AND c.status='open' AND u.id=? AND s.state='active' AND s.availability='available'
-      AND ${assignedRole} AND ${eligibleAccount}
+      AND ${assignedRole} AND ${eligibleAccount} AND ${accountAccessSQL('u')} AND ${leaveSQL('u')}
     ON CONFLICT(correction_id) DO UPDATE SET assigned_user_id=excluded.assigned_user_id`).bind(id, staffId);
   return applyAdminChange(db, statement, action, id + ' → ' + staffId);
 }

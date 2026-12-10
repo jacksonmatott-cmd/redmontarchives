@@ -1,9 +1,11 @@
 import {openDatabase} from './local-db.mjs';
 import {hashPassword} from '../src/security.js';
 import {saveDocument} from '../src/documents.js';
+import {ensureDatabase} from '../src/schema.js';
 
 // This command has no remote/database binding option. All sample data is local.
 const db=openDatabase('.local/redmont.sqlite');
+await ensureDatabase(db);
 if(db.prepare('SELECT id FROM users LIMIT 1').first()){console.log('Local accounts already exist; demo seeding skipped.');db.close();process.exit();}
 const password='RedmontDemo-2026!';
 for(const username of ['kaelzvx','sample-editor']){

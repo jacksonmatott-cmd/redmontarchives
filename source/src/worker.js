@@ -6,6 +6,7 @@ import {codeRoute,isCodeRoute} from './code-routes.js';
 import {archiveCSP,archivePermissions} from './response-policy.js';
 import {siteSettings} from './site-settings.js';
 import {staffDeskPage, isStaffDeskPage} from './controls-pages.js';
+import {isModerationPage,moderationPage} from './moderation-page.js';
 
 const aliases={
  '/index.html':'/','/login.html':'/login','/register.html':'/register','/signup.html':'/register','/signup':'/register',
@@ -18,6 +19,7 @@ export default {async fetch(request,env,ctx){
  const staticPath=decoded.replace(/[\\/]+/g,'/').toLowerCase();
  if(/(?:^|\/)(?:_worker\.js|upload-readme\.txt)(?:\/|$)/.test(staticPath)||/^\/(?:source|src|tools|tests|migrations|docs|runner|node_modules)(?:\/|$)/.test(staticPath)||staticPath.split('/').some(x=>x.startsWith('.'))||/^\/(?:package(?:-lock)?\.json|AGENTS\.md|CHECKSUMS\.txt|BUILD-INFO\.json|build\.mjs)$/.test(decoded))response=new Response('Page not found.',{status:404,headers:{'Content-Type':'text/plain; charset=utf-8'}});
  else if(isCodeRoute(decoded))response=await codeRoute(request,env,decoded);
+ else if(isModerationPage(decoded))response=await moderationPage(request,env,decoded);
  else if(isStaffDeskPage(decoded))response=await staffDeskPage(request,env,decoded);
  else if(!path.startsWith('/api/')&&!['GET','HEAD'].includes(request.method))response=new Response('Method not allowed.',{status:405,headers:{Allow:'GET, HEAD'}});
  else if(path.startsWith('/api/'))response=await api(request.method==='HEAD'?new Request(request,{method:'GET'}):request,env,requestId);

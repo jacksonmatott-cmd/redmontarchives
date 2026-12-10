@@ -1,6 +1,6 @@
 {
   "name": "redmont-archives",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "fflate": "0.8.3",
     "quickjs-emscripten-core": "0.32.0",
     "sanitize-html": "2.18.1",

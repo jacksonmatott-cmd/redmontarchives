@@ -1,3 +1,4 @@
+import {accountAccessSQL} from './sanctions.js';
 export class HttpError extends Error { constructor(status,message){super(message);this.status=status;} }
 export const fail=(status,message)=>{throw new HttpError(status,message);};
 export function json(value,status=200,headers={}) {return Response.json(value,{status,headers:{'Cache-Control':'no-store',...headers}});}
@@ -35,13 +36,13 @@ export function checkOrigin(request){
 export async function currentUser(request,db){
  const raw=(request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('redmont_session='))?.slice(16);
  if(!raw||raw.length>200)return null;
- return db.prepare(`SELECT u.id,u.username FROM sessions s JOIN users u ON u.id=s.user_id
+ return db.prepare(`SELECT u.id,u.username,(NOT ${accountAccessSQL('u')}) AS restricted FROM sessions s JOIN users u ON u.id=s.user_id
   LEFT JOIN ra_account_controls c ON c.user_id=u.id
   LEFT JOIN ra_moderation_accounts m ON m.user_id=u.id
   WHERE s.session_token_hash=? AND julianday(s.expires_at)>julianday('now') AND COALESCE(c.suspended,0)=0
     AND COALESCE(m.signup,'approved')='approved'`).bind(await digest(raw)).first();
 }
-export const requireUser=user=>user||fail(401,'Log in to continue.');
+export const requireUser=(user,allowRestricted=false)=>{if(!user)fail(401,'Log in to continue.');if(user.restricted&&!allowRestricted)fail(403,'This account is restricted. Open /moderation to review your cases and appeals.');return user;};
 export const archiveOwner='kaelzvx';
 export const isAdmin=user=>user?.username===archiveOwner;
 export async function sessionFor(user,db,request,expectedPasswordHash){
