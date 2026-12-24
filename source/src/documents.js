@@ -1,6 +1,7 @@
 import {cleanContent,plainText,cleanSources,parseSources,CATEGORIES} from './content.js';
 import {fail,isAdmin,requireUser,token} from './security.js';
 import {requireAllowed} from './moderation-controls.js';
+import {notifyPublication} from './hub-data.js';
 
 export const tableFor=kind=>kind==='record'?'archive_records':kind==='page'?'pages':fail(400,'Invalid document type.');
 export const pageVisible=alias=>`NOT EXISTS(SELECT 1 FROM ra_page_holds ph WHERE ph.page_id=${alias}.id)`;
@@ -88,7 +89,9 @@ export async function saveDocument(db,user,kind,body,id=null,{ownerAction}={}){
  const result=await db.batch(statements);
  if(old&&!result[0].meta.changes)fail(409,'This record changed in another tab. Reload it before saving. Your text is still in the editor.');
  const savedId=old?id:result[0].meta.last_row_id;
- return publicDocument(kind,{...await rawDocument(db,kind,savedId),can_edit:true});
+ const doc=publicDocument(kind,{...await rawDocument(db,kind,savedId),can_edit:true});
+ try{await notifyPublication(db,doc);}catch{console.warn('Publication notification could not be delivered.');}
+ return doc;
 }
 export async function documentList(db,user,filters={}){
  const kind=filters.kind||'record',table=tableFor(kind),where=[],values=[kind];

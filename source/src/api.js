@@ -13,6 +13,7 @@ import {publicSiteSettings, siteSettings} from './site-settings.js';
 import {journalResponse, publicAction} from './service-journal.js';
 import {enforcePublicServices} from './service-controls.js';
 import {moderationAPI} from './moderation-api.js';
+import {hubAPI} from './hub-api.js';
 
 const positive=value=>{const n=Number(value);if(!Number.isSafeInteger(n)||n<1)fail(400,'Invalid record ID.');return n;};
 async function ownerOnly(db,user,org){requireUser(user);if(!org)fail(404,'Organization not found.');if(await orgRole(db,user,org)!=='owner')fail(403,'Only the organization owner can do this.');}
@@ -43,6 +44,7 @@ async function handleAPI(request,env,context){
   context.actorId=user?.id;
   if(user?.restricted&&!['/api/me','/api/logout'].includes(path)&&!path.startsWith('/api/mod/'))fail(403,'This account is restricted. Open /moderation to review your cases and appeals.');
   if(path.startsWith('/api/mod/'))return await moderationAPI(request,env,user,body,url);
+  if(path.startsWith('/api/hub/'))return await hubAPI(request,env,user,body,url,settings);
   if(path.startsWith('/api/staff/'))return await staffDeskAPI(env,method,path.slice('/api/staff'.length),body,url.searchParams,user);
   const auth=await authRoute(path,request,db,user,body,context);if(auth)return auth;
   const extended=await extendedRoute(path,request,db,user,body,url);if(extended)return extended;
