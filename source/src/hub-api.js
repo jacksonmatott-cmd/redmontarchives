@@ -18,7 +18,7 @@ export async function hubAPI(request,env,user,body,url,settings){
  }
  if(method==='POST'){
   if(settings.maintenance)fail(503,'Workspace changes are paused for maintenance. Your input has been kept.');
-  if((/^\/(?:organizations|requests|posts)\//.test(path)||path.endsWith('/draft')&&body.kind==='page')&&!settings.organizationWritesOpen)fail(503,'Organization changes are temporarily paused.');
+  if((/^\/(?:organizations|requests|posts)\//.test(path)||/^\/records\/page\/\d+\/(metadata|relations)$/.test(path)||path.endsWith('/draft')&&body.kind==='page')&&!settings.organizationWritesOpen)fail(503,'Organization changes are temporarily paused.');
   if(user)await rateLimit(db,request,'hub-write',60,60,String(user.id));
  }
  let result;

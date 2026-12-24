@@ -2,6 +2,7 @@ import {fail,requireUser} from './security.js';
 import {requireDocument,publicDocument} from './documents.js';
 import {plainText,CATEGORIES,cleanContent,cleanSources} from './content.js';
 import {id,text,pick,day,changed,version,parse,ownItem} from './hub-data.js';
+import {requireAllowed} from './moderation-controls.js';
 
 const publicSQL=`SELECT 'record' AS kind,d.id,d.title,d.category,d.content,d.updated_at,NULL AS organization_id,'' AS organization_slug,'' AS slug,u.username AS author
  FROM archive_records d LEFT JOIN ra_document_state s ON s.kind='record' AND s.document_id=d.id LEFT JOIN users u ON u.id=d.author_user_id WHERE COALESCE(s.status,'published')='published'
@@ -39,6 +40,7 @@ export async function recordRoutes(path,method,db,user,body,q){
  let m=path.match(/^\/records\/(record|page)\/(\d+)\/(metadata|history|relations|personal)$/);
  if(m){
   const [,kind,key,action]=m,n=id(key),doc=await requireDocument(db,user,kind,n,method==='POST'&&['metadata','relations'].includes(action)||action==='history');
+  if(method==='POST'&&kind==='page'&&['metadata','relations'].includes(action)&&doc.state_status==='published')await requireAllowed(db,user,'publishing_blocked','This account can save drafts but cannot change published page research details.');
   if(action==='metadata'){
    const old=await db.prepare('SELECT * FROM ra_hub_record_meta WHERE kind=? AND document_id=?').bind(kind,n).first();
    if(method==='GET')return {data:JSON.parse(old?.data||'{}'),version:old?.version||0,can_edit:doc.can_edit};

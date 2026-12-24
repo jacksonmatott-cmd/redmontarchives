@@ -42,6 +42,16 @@ for(const stage of ['legacy','2.6']){
   assert.equal(ok(await call('/api/hub/items/'+note.id,{cookie})).item.data.content,'Saved through exact bundled Worker');assertions++;
   ok(await call('/api/hub/records/record/22/metadata',{cookie,body:{version:0,data:{accession:'RA-22',language:'en'}}}));
   assert.equal(ok(await call('/api/hub/explore?language=en')).total,1);assertions++;
+  db.prepare("INSERT INTO ra_org_roles(organization_id,user_id,role) VALUES(3,18,'editor')").run();
+  const editorLogin=await call('/api/login',{body:{username:'reader',password}});ok(editorLogin);const editor=editorLogin.headers.get('set-cookie').split(';')[0];
+  db.prepare('INSERT INTO ra_moderation_accounts(user_id,publishing_blocked) VALUES(18,1)').run();
+  assert.equal((await call('/api/hub/records/page/42/metadata',{cookie:editor,body:{version:0,data:{language:'blocked'}}})).status,403);
+  assert.equal((await call('/api/hub/records/page/42/relations',{cookie:editor,body:{target_kind:'record',target_id:22,type:'related'}})).status,403);assertions+=2;
+  ok(await call('/api/hub/records/page/42/personal',{cookie:editor,body:{version:0,progress:'reading',note:'Private reading note'}}));
+  db.prepare('UPDATE ra_moderation_accounts SET publishing_blocked=0 WHERE user_id=18').run();db.prepare('UPDATE ra_site_settings SET values_json=? WHERE id=1').bind(JSON.stringify({organizationWritesOpen:false})).run();
+  assert.equal((await call('/api/hub/records/page/42/metadata',{cookie:editor,body:{version:0,data:{language:'paused'}}})).status,503);
+  assert.equal((await call('/api/hub/records/page/42/relations',{cookie:editor,body:{target_kind:'record',target_id:22,type:'related'}})).status,503);assertions+=2;
+  ok(await call('/api/hub/records/page/42/personal',{cookie:editor,body:{version:1,progress:'read',note:'Personal notes still work'}}));
   assert.equal((await call('/api/hub/items/'+note.id)).status,401);assert.equal((await call('/source/src/security.js')).status,404);assertions+=2;
   const hub=await call('/hub');ok(hub);assert.match(hub.data,/hub\.js\?v=3\.0\.0/);assert.doesNotMatch(hub.data,/__VERSION__|```/);assertions+=2;
   for(const asset of ['/hub.js','/hub.css','/features-200.json'])ok(await call(asset));

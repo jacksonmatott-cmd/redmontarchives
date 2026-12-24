@@ -5,7 +5,7 @@ import {ensureDatabase} from '../src/schema.js';
 import {migrations} from '../src/schema.generated.js';
 import {digest} from '../src/security.js';
 import {saveDocument} from '../src/documents.js';
-import {createCodeWorkspaceSecret} from '../src/code-crypto.js';
+import {createCodeWorkspaceSecret,codeConfiguration,assistantKeys,seal} from '../src/code-crypto.js';
 import {assistantNoticeVersion} from '../src/assistant-policy.js';
 import {features} from '../src/hub-features.js';
 import worker from '../src/worker.js';
@@ -74,6 +74,27 @@ test('metadata filters, history and relationships respect document editing and p
 test('personal reading notes never leak to other readers or record metadata',async t=>{
  const f=await fixture(t),d=await f.record(),path=meta(d.id)+'/personal';ok(await f.post(path,{progress:'reading',note:'Private reading thought',version:0}));assert.equal(ok(await f.call(path)).personal.note,'Private reading thought');assert.equal(ok(await f.call(path,{user:'other'})).personal.note,'');assert.equal(ok(await f.call('/personal?progress=reading')).items.length,1);assert.doesNotMatch(JSON.stringify(ok(await f.call(meta(d.id)+'/metadata',{user:null}))),/Private reading thought/);ok(await f.post(path,{progress:'read',note:'',version:0}),409);
 });
+test('publishing restrictions cover published page metadata and relationships while draft details and private notes stay editable',async t=>{
+ const f=await fixture(t),page=await f.page(),draft=await f.page('draft','private-draft'),record=await f.record(),base='/records/page/'+page.id;
+ f.db.prepare('INSERT INTO ra_moderation_accounts(user_id,publishing_blocked) VALUES(?,1)').bind(f.users.editor.id).run();
+ ok(await f.post(base+'/metadata',{version:0,data:{language:'private-change'}},'editor'),403);
+ ok(await f.post(base+'/relations',{target_kind:'record',target_id:record.id,type:'related'},'editor'),403);
+ ok(await f.post(base+'/relations',{action:'remove',id:1},'editor'),403);
+ ok(await f.post('/records/page/'+draft.id+'/metadata',{version:0,data:{language:'en'}},'editor'));
+ ok(await f.post(base+'/personal',{version:0,progress:'reading',note:'Still private'},'editor'));
+ assert.equal(ok(await f.call(base+'/metadata',{user:null})).version,0);assert.equal(ok(await f.call(base+'/relations',{user:null})).items.length,0);
+ f.db.prepare('UPDATE ra_moderation_accounts SET publishing_blocked=0 WHERE user_id=?').bind(f.users.editor.id).run();
+ ok(await f.post(base+'/metadata',{version:0,data:{language:'en'}},'editor'));
+});
+test('organization write pause covers page metadata and relationships without pausing personal reading notes',async t=>{
+ const f=await fixture(t),page=await f.page(),record=await f.record(),base='/records/page/'+page.id;
+ f.db.prepare('UPDATE ra_site_settings SET values_json=? WHERE id=1').bind(JSON.stringify({organizationWritesOpen:false})).run();
+ ok(await f.post(base+'/metadata',{version:0,data:{language:'en'}},'editor'),503);
+ ok(await f.post(base+'/relations',{target_kind:'record',target_id:record.id,type:'source'},'editor'),503);
+ ok(await f.post(base+'/relations',{action:'remove',id:1},'editor'),503);
+ ok(await f.post(base+'/personal',{version:0,progress:'read',note:'Personal research continues'},'editor'));
+ assert.equal(ok(await f.call(base+'/metadata',{user:null})).version,0);assert.equal(ok(await f.call(base+'/personal',{user:'editor'})).personal.note,'Personal research continues');
+});
 test('follow notifications are deduplicated and preference filtered without cross-account inbox access',async t=>{
  const f=await fixture(t),d=await f.record();ok(await f.post('/follows',{kind:'record',target_id:d.id,follow:true}));await saveDocument(f.db,f.users.kaelzvx,'record',{...d,version:1,content:'<p>Updated public evidence</p>'},d.id);let inbox=ok(await f.call('/notifications?unread=1&family=records'));assert.equal(inbox.items.length,1);assert.equal(ok(await f.call('/notifications',{user:'other'})).items.length,0);ok(await f.post('/notifications',{id:inbox.items[0].id},'other'));assert.equal(ok(await f.call('/notifications')).unread,1);ok(await f.post('/notifications',{all:true}));assert.equal(ok(await f.call('/notifications')).unread,0);ok(await f.post('/follows',{kind:'record',target_id:d.id,follow:false}));assert.equal(ok(await f.call('/follows')).items.length,0);
 });
@@ -91,7 +112,7 @@ test('organization drafts, member resources and archived communities stay out of
  assert.equal(ok(await f.call('/organizations/5/posts',{user:null})).items.length,1);assert.equal(ok(await f.call('/organizations/5/posts?manage=1',{user:'editor'})).items.length,3);assert.equal(ok(await f.call('/organizations/5/posts',{user:'editor'})).items.length,2);f.db.prepare('INSERT INTO ra_org_state(organization_id,deleted) VALUES(5,1)').run();ok(await f.call('/organizations/5/posts',{user:'owner'}),404);assert.equal(ok(await f.call('/organizations',{user:null})).items.length,0);
 });
 test('announcement expiry, edit conflicts and follower delivery work across organization updates',async t=>{
- const f=await fixture(t);ok(await f.post('/follows',{kind:'organization',target_id:5,follow:true}));const post=ok(await f.post('/organizations/5/posts',{kind:'announcement',title:'News',data:{description:'Published news'},status:'published',pinned:true},'owner')).post;assert.equal(ok(await f.call('/notifications?family=organizations')).items.length,1);ok(await f.post('/organizations/5/posts',{...post,pinned:Boolean(post.pinned),data:{description:'Expired news',expires:'2001-01-01T00:00:00Z'}},'editor'));assert.equal(ok(await f.call('/organizations/5/posts',{user:null})).items.length,0);ok(await f.post('/organizations/5/posts',{...post,pinned:Boolean(post.pinned),data:{description:'Stale update'}},'editor'),409);
+ const f=await fixture(t);ok(await f.post('/follows',{kind:'organization',target_id:5,follow:true}));const post=ok(await f.post('/organizations/5/posts',{kind:'announcement',title:'News',data:{description:'Published news'},status:'published',pinned:true},'owner')).post;assert.equal(ok(await f.call('/notifications?family=organizations')).items.length,1);ok(await f.post('/organizations/5/posts',{...post,pinned:Boolean(post.pinned),data:{description:'Expired news',expires:'2001-01-01T00:00:00Z'}},'editor'));assert.equal(ok(await f.call('/organizations/5/posts',{user:null})).items.length,0);assert.equal(ok(await f.call('/notifications?family=organizations')).items.length,1);ok(await f.post('/organizations/5/posts',{...post,pinned:Boolean(post.pinned),data:{description:'Stale update'}},'editor'),409);
 });
 test('RSVP capacity is atomic, cancellation frees a seat, and only organizers see attendees',async t=>{
  const f=await fixture(t),e=ok(await f.post('/organizations/5/posts',{kind:'event',title:'Research day',data:eventData,status:'published'},'owner')).post;const responses=await Promise.all([f.post('/posts/'+e.id+'/rsvp',{status:'going'}),f.post('/posts/'+e.id+'/rsvp',{status:'going'},'other')]);assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);const current=f.db.prepare("SELECT user_id FROM ra_hub_rsvp WHERE event_id=? AND status='going'").bind(e.id).first().user_id,first=current===f.users.reader.id?'reader':'other',second=first==='reader'?'other':'reader';ok(await f.post('/posts/'+e.id+'/rsvp',{status:'going'},first));ok(await f.post('/posts/'+e.id+'/rsvp',{status:'maybe'},second));ok(await f.call('/posts/'+e.id+'/attendees'),403);assert.equal(ok(await f.call('/posts/'+e.id+'/attendees',{user:'editor'})).items.length,2);ok(await f.post('/posts/'+e.id+'/rsvp',{status:'cancelled'},first));ok(await f.post('/posts/'+e.id+'/rsvp',{status:'going'},second));assert.equal(ok(await f.call('/organizations/5/posts',{user:null})).items[0].going,1);
@@ -119,6 +140,13 @@ test('AI context permits only selected public sources and the requester’s expl
 test('AI workflows label general guidance and reject invalid or unused source citations',async t=>{
  const f=await fixture(t),thread=await f.item('thread',{}),base='/ai/threads/'+thread.id+'/ask';f.env.GROQ_API_KEY='synthetic-test-key';let output={answer:'Start by defining your research question.',citations:[]},sent;const original=globalThis.fetch;globalThis.fetch=async(url,init)=>{sent=JSON.parse(init.body);return Response.json({choices:[{message:{content:JSON.stringify(output)}}]});};t.after(()=>globalThis.fetch=original);
  const r=ok(await f.post(base,{question:'Help me make a research plan',task:'plan',format:'bullets',length:'concise',noticeVersion:assistantNoticeVersion})).message;assert.equal(r.grounding,'general');assert.match(sent.messages[0].content,/research plan/);assert.match(sent.messages[0].content,/bullets/);output={answer:'Invented claim [9]',citations:[9]};assert.equal(ok(await f.post(base,{question:'Explain the evidence',noticeVersion:assistantNoticeVersion})).message.mode,'archive-excerpts');output={answer:'No actual citation.',citations:[1]};await f.record();assert.equal(ok(await f.post(base,{question:'Council evidence',noticeVersion:assistantNoticeVersion})).message.mode,'archive-excerpts');
+});
+test('simultaneous AI requests cannot exceed the 60-exchange thread limit or leave an orphan prompt',async t=>{
+ const f=await fixture(t),thread=await f.item('thread',{}),user=f.users.reader,keys=await assistantKeys(codeConfiguration(f.env).key),prompt=crypto.randomUUID();
+ f.db.prepare('INSERT INTO ra_assistant_prompts(id,user_id,ciphertext,submitted_at) VALUES(?,?,?,?)').bind(prompt,user.id,'synthetic-audit-fixture',Date.now()).run();
+ for(let i=0;i<59;i++){const id=crypto.randomUUID(),cipher=await seal(keys,'hub-message:'+id+':'+user.id,JSON.stringify({question:'Earlier research question',answer:'Earlier exchange.',sources:[],mode:'archive-excerpts'}));f.db.prepare('INSERT INTO ra_hub_messages(id,thread_id,user_id,prompt_id,ciphertext,created_at) VALUES(?,?,?,?,?,?)').bind(id,thread.id,user.id,prompt,cipher,Date.now()-10000+i).run();}
+ const responses=await Promise.all([1,2].map(n=>f.post('/ai/threads/'+thread.id+'/ask',{question:'Concurrent question '+n,noticeVersion:assistantNoticeVersion})));
+ assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);assert.equal(f.db.prepare('SELECT count(*) AS n FROM ra_hub_messages WHERE thread_id=?').bind(thread.id).first().n,60);assert.equal(f.db.prepare('SELECT count(*) AS n FROM ra_assistant_prompts').first().n,2);
 });
 test('AI responses create drafts only with native record/page permissions and honor source deletion retention',async t=>{
  const f=await fixture(t),thread=await f.item('thread',{}),base='/ai/threads/'+thread.id;const m=ok(await f.post(base+'/ask',{question:'Help me research the society',noticeVersion:assistantNoticeVersion})).message;ok(await f.post('/ai/messages/'+m.id+'/draft',{kind:'record',title:'Unauthorized draft',category:'Government'}),403);ok(await f.post('/ai/messages/'+m.id+'/draft',{kind:'page',title:'Unauthorized page',slug:'draft',organization_id:5}),403);const ownerThread=await f.item('thread',{},'owner'),answer=ok(await f.post('/ai/threads/'+ownerThread.id+'/ask',{question:'Help me research the society',noticeVersion:assistantNoticeVersion},'owner')).message;const draft=ok(await f.post('/ai/messages/'+answer.id+'/draft',{kind:'page',title:'Draft research',slug:'research-draft',organization_id:5},'owner')).document;assert.equal(draft.status,'draft');ok(await f.call('/api/documents/page/'+draft.id,{user:null}),404);f.db.prepare('DELETE FROM ra_assistant_prompts WHERE id=(SELECT prompt_id FROM ra_hub_messages WHERE id=?)').bind(m.id).run();assert.equal(ok(await f.call(base+'/messages')).items.length,0);

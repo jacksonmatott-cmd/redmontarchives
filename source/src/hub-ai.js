@@ -54,7 +54,12 @@ export async function aiRoutes(path,method,request,env,user,body){
    const result=await response.json(),key=crypto.randomUUID();
    const payload={question,answer:result.answer,sources:result.sources,mode:result.mode,grounding:result.grounding||'archive',task,format,length};
    const encrypted=await seal(await keys(env),context(key,user.id),JSON.stringify(payload));
-   await db.batch([db.prepare('INSERT INTO ra_hub_messages(id,thread_id,user_id,prompt_id,ciphertext,created_at) VALUES(?,?,?,?,?,?)').bind(key,thread.id,user.id,result.prompt_id,encrypted,Date.now()),db.prepare('UPDATE ra_hub_items SET updated_at=? WHERE id=? AND user_id=?').bind(Date.now(),thread.id,user.id)]);
+   const saved=await db.batch([db.prepare(`INSERT INTO ra_hub_messages(id,thread_id,user_id,prompt_id,ciphertext,created_at)
+    SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM ra_hub_messages WHERE thread_id=?)<60
+    AND EXISTS(SELECT 1 FROM ra_hub_items WHERE id=? AND user_id=? AND archived=0 AND trashed=0)`)
+    .bind(key,thread.id,user.id,result.prompt_id,encrypted,Date.now(),thread.id,thread.id,user.id),
+    db.prepare('UPDATE ra_hub_items SET updated_at=? WHERE id=? AND user_id=? AND changes()>0').bind(Date.now(),thread.id,user.id)]);
+   if(!saved[0].meta.changes){await db.prepare('DELETE FROM ra_assistant_prompts WHERE id=? AND user_id=?').bind(result.prompt_id,user.id).run();fail(409,'This thread is full or its state changed. Reopen it or start another thread.');}
    return {message:{id:key,created_at:Date.now(),feedback:0,...payload}};
   }
  }
