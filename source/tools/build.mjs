@@ -9,6 +9,10 @@ await cp('public','dist',{recursive:true});
 await writeFile('dist/DEPLOY-CLOUDFLARE.cmd',(await readFile('DEPLOY-CLOUDFLARE.cmd','utf8')).replace(/\r?\n/g,'\r\n'));
 await cp('UPLOAD-README.txt','dist/UPLOAD-README.txt');
 await writeFile('dist/index.html',(await readFile('public/index.html','utf8')).replaceAll('__VERSION__',VERSION));
+await writeFile('dist/hub.html',(await readFile('public/hub.html','utf8')).replaceAll('__VERSION__',VERSION));
+const features=JSON.parse(await readFile('FEATURES-200.json','utf8'));
+if(features.length!==200||features.some((p,i)=>p.id!==i+1||p.status!=='implemented'))throw new Error('The 200-feature release registry is incomplete.');
+await writeFile('dist/features-200.json',JSON.stringify(features));
 const priorities=JSON.parse(await readFile('PRIORITIES-100.json','utf8'));
 if(priorities.length!==100||priorities.some((p,i)=>p.id!==i+1||p.status!=='implemented'))throw new Error('The 100-priority release registry is incomplete.');
 await writeFile('dist/priorities.json',JSON.stringify(priorities));
@@ -29,6 +33,7 @@ const privateAssets={
 };
 await build({entryPoints:['src/worker.js'],outfile:'dist/_worker.js',bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'eof',define:{'process.env.NODE_ENV':'"production"',...privateAssets}});
 await build({entryPoints:['src/client.js'],outfile:'dist/app.js',bundle:true,format:'iife',platform:'browser',target:'es2022',minify:true,legalComments:'eof'});
+await build({entryPoints:['src/hub-client.js'],outfile:'dist/hub.js',bundle:true,format:'iife',platform:'browser',target:'es2022',minify:true,legalComments:'eof'});
 const setupScript=await build({entryPoints:['tools/workspace-secret-page.js'],write:false,bundle:true,
  format:'iife',platform:'browser',target:'es2022',minify:true});
 const setupTemplate=await readFile('tools/workspace-secret-page.html','utf8');

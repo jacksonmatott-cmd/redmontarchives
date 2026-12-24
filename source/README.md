@@ -1,3 +1,9 @@
+# Redmont Archives 3.0
+
+The **Research Workspace** is available at `/hub` and in the main navigation. [The 200-feature catalog](FEATURES-200.md) lists 40 user, 45 organization, 55 record, 45 AI and 15 staff capabilities. Read [the release guide](docs/RELEASE-3.0.md) for workflows, access rules, data limits and deployment, and [validation](docs/VALIDATION-3.0.md) for verification.
+
+Migration 007 runs automatically. Existing accounts, records, encryption keys, GitHub and Cloudflare settings are retained. `npm run release` tests, builds and synchronizes the prebuilt root and dist copies for routine updates.
+
 # Redmont Archives 2.6
 
 Open **Staff Operations** from the Archives navigation or `/moderation`. See [the moderation guide](docs/MODERATION.md). The release adds 43 moderation/log types, a case log with evidence and immutable history, classified records and owner locks, account restrictions with expiry/revocation, independent appeals, staff leave, shifts, coverage, departments, quotas, and owner-managed case permissions. Existing archive and developer tools remain available.

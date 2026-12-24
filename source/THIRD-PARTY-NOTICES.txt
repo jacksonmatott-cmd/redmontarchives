@@ -270,7 +270,7 @@ dompurify 3.5.1
    limitations under the License.
 
 
-domutils 4.0.2
+domutils 4.1.2
 ============================================================
 Copyright (c) Felix Böhm
 All rights reserved.
@@ -488,7 +488,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
-sanitize-html 2.18.1
+sanitize-html 2.19.0
 ============================================================
 Copyright (c) 2013, 2014, 2015 P'unk Avenue LLC
 

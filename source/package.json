@@ -1,6 +1,6 @@
 {
   "name": "redmont-archives",
-  "version": "2.6.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,16 +12,17 @@
     "demo": "node tools/seed-demo.mjs",
     "test": "node tools/generate-schema.mjs && node --test tests/*.test.mjs",
     "check": "npm test && npm run build",
-    "package": "npm run build && node tools/package-release.mjs",
+    "package": "npm run build && node tools/package-release.mjs && node tools/verify-upload.mjs",
     "deploy": "npx --yes wrangler@4.157.0 pages deploy dist --project-name redmontarchives --branch main",
-    "release": "npm test && npm run build && node tools/sync-runtime.mjs"
+    "release": "npm test && npm run build && node tools/sync-runtime.mjs",
+    "verify-upload": "node tools/verify-upload.mjs"
   },
   "dependencies": {
     "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
     "dompurify": "3.5.1",
     "fflate": "0.8.3",
     "quickjs-emscripten-core": "0.32.0",
-    "sanitize-html": "2.18.1",
+    "sanitize-html": "2.19.0",
     "sucrase": "3.35.1"
   },
   "devDependencies": {

@@ -1,5 +1,5 @@
 {
-  "version": "2.6.0",
+  "version": "3.0.0",
   "files": [
     {
       "name": "404.html",
@@ -19,11 +19,11 @@
     },
     {
       "name": "_worker.js",
-      "sha256": "ff25bd8a8db899e63ea10b506c959a62ee95e446a36d5dd3d86e9032a9147b7b"
+      "sha256": "03c92de384708a88c3ab0f9219efec7710294450fd8bfb249c41621b96234779"
     },
     {
       "name": "app.js",
-      "sha256": "a3e1c4f83785866c0c52cef2c408aba9ecf32913b48eda21b9bb4b258a3790cd"
+      "sha256": "ef83d2e4676fc9cf2843ed7945a991ed33251b6f95ef8d54e34be2b6746ad879"
     },
     {
       "name": "favicon.ico",
@@ -34,8 +34,24 @@
       "sha256": "a54de880a5abf246a4a112899252aa289ea23dbd87676aef0cf96801eb3d52af"
     },
     {
+      "name": "features-200.json",
+      "sha256": "77b102e3954769324783766281a5f942b501b6729c45c1ebc4f43aed4f0e908f"
+    },
+    {
+      "name": "hub.css",
+      "sha256": "5651ba1a86f9a39f71ee04fa7acf77128d7f5f61cdbe08a7c0c873180cccd56d"
+    },
+    {
+      "name": "hub.html",
+      "sha256": "c2395f892c6f5dfcffabddbfc48db0402624877fabbabbe0ccfec0f6950122ef"
+    },
+    {
+      "name": "hub.js",
+      "sha256": "c31f30be876c062a07cd80ddd63c510b07a4ca0ac40d0f7c2f2400ff0514f536"
+    },
+    {
       "name": "index.html",
-      "sha256": "23056e2b76ea4f7d7e083273c425e82ef36e57d003bd9c7c49c4492c83a1c257"
+      "sha256": "269a6a5928cabf082a4295eb1521159df1e6c21d149a310c136392ae89fe296d"
     },
     {
       "name": "logo.svg",

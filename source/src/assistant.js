@@ -29,7 +29,7 @@ export async function assistantAccess(env, user) {
 
 const promptContext = (id, userId) => 'prompt:' + id + ':' + userId;
 
-export async function submitPrompt(request, env, user, body, org) {
+export async function submitPrompt(request, env, user, body, org, options = {}) {
   requireUser(user);
   const value = body.question || body.query;
   const question = typeof value === 'string' ? value.trim() : '';
@@ -42,7 +42,8 @@ export async function submitPrompt(request, env, user, body, org) {
   await expiredPrompts(db).run();
   const id = crypto.randomUUID();
   const keys = await assistantKeys(codeConfiguration(env).key);
-  const encrypted = await seal(keys, promptContext(id, user.id), question);
+  const auditQuestion=options.research?question+'\n\nResearch context: '+JSON.stringify({task:options.instruction,format:options.format,length:options.length,notes:options.context,history:options.history,selectedSources:options.providedSources}):question;
+  const encrypted = await seal(keys, promptContext(id, user.id), auditQuestion);
   const saved = await db.prepare(`INSERT INTO ra_assistant_prompts(id,user_id,organization_id,ciphertext,submitted_at)
     SELECT ?,?,?,?,? FROM ra_assistant_settings s LEFT JOIN ra_account_controls c ON c.user_id=?
     WHERE s.id=1 AND s.paused=0 AND COALESCE(c.assistant_blocked,0)=0 AND COALESCE(c.suspended,0)=0
@@ -52,13 +53,13 @@ export async function submitPrompt(request, env, user, body, org) {
   const mark = result => db.prepare('UPDATE ra_assistant_prompts SET result=? WHERE id=?').bind(result, id).run();
   let answer;
   try {
-    answer = await answerArchive(env, question, org, !saved.excerpts_only);
+    answer = await answerArchive(env, question, org, !saved.excerpts_only, options);
   } catch (error) {
     await mark('failed');
     throw error;
   }
   await mark(answer.mode);
-  return json(answer);
+  return json(options.research?{...answer,prompt_id:id}:answer);
 }
 
 export async function listPrompts(db, filters, ownUserId) {

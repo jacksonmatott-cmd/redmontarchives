@@ -1,4 +1,8 @@
-# Redmont Archives 2.6
+# Redmont Archives 3.0
+
+Open **Workspace** at `/hub` for synced collections, research notes, advanced record exploration, organization membership and events, threaded AI research, and record submissions. [Read the 200-feature list](source/FEATURES-200.md) and [release guide](source/docs/RELEASE-3.0.md). The update focuses 185 capabilities on users, organizations, records and AI, with 15 for staff.
+
+## Staff Operations
 
 **Staff Operations** is available at `/moderation` from the Archives account navigation. It includes the BloxCord-inspired staff dashboard, a 43-type action catalog covering the public BloxCord log types and both supplied Stateview punishment guides, evidence-linked cases, independent appeals, staff leave, shift tracking, departments, quotas, and owner-managed permissions. Existing moderator staff can issue standard entries; only the owner grants managers. Use your existing Archives account. No new secret or service connection is required.
 
@@ -15,7 +19,7 @@ Editable application code and its tests are in [`source/`](source/). For develop
 
 Future updates should be committed to this existing repository and deployed through the same connected Cloudflare Pages project. A routine update does not require reconnecting DNS or moving the domain to a different project. The ready-upload ZIP remains an alternate download, rather than a required deployment step.
 
-Validated before this update: 20 automated tests, including automatic legacy database upgrades, publishing, password recovery, permissions and protection of source paths. The upload version was also tested in Cloudflare's local runtime.
+See [3.0 validation](source/docs/VALIDATION-3.0.md) for current test and release verification.
 
 ## Owner code workspace
 
@@ -25,4 +29,4 @@ See the [configuration guide](source/docs/CODE-WORKSPACE.md) to enable ArcLink D
 
 [Read the complete implemented list](PRIORITIES-100.md). New tools include advanced search, a browser-local library, reading preferences, editorial notes and tags, correction reports, session controls, RSS and sitemap feeds, and additional editor structure tools. The in-product Help page also lists all 100 priorities.
 
-Current verification: 28 automated tests and both original and extended browser workflows passed. See [release validation](source/docs/VALIDATION-2.1.md). Run `npm run release` in `source/` to test, rebuild and synchronize runtime copies automatically. The root build validates asset hashes before deploying.
+Historical 2.1 verification is in [its release validation](source/docs/VALIDATION-2.1.md). Run `npm run release` in `source/` to test, rebuild and synchronize runtime copies automatically. The root build validates asset hashes before deploying.
