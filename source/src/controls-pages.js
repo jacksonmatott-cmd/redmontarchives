@@ -50,7 +50,7 @@ export async function staffDeskPage(request, env, path) {
     if (path !== staffPath) return controlsAssets(path, staffPath, true) || codeNotFound();
     return privateResponse(`<!doctype html><html lang="en"><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-      <title>Staff desk | Redmont Archives</title><link rel="icon" href="/favicon.svg">
+      <title>Staff desk | Redmont Project</title><link rel="icon" href="/favicon.svg">
       <link rel="stylesheet" href="/staff/styles.css?v=${VERSION}">
       <script type="module" src="/staff/app.js?v=${VERSION}"></script></head><body class="portal-shell">
       <header class="portal-top"><a href="/account" class="archive-link">← Archive account</a></header>

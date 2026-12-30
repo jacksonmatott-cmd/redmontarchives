@@ -2,6 +2,7 @@ import {cleanContent,plainText,cleanSources,parseSources,CATEGORIES} from './con
 import {fail,isAdmin,requireUser,token} from './security.js';
 import {requireAllowed} from './moderation-controls.js';
 import {notifyPublication} from './hub-data.js';
+import {requireOrgAccess} from './org-privacy.js';
 
 export const tableFor=kind=>kind==='record'?'archive_records':kind==='page'?'pages':fail(400,'Invalid document type.');
 export const pageVisible=alias=>`NOT EXISTS(SELECT 1 FROM ra_page_holds ph WHERE ph.page_id=${alias}.id)`;
@@ -10,7 +11,7 @@ export async function orgRole(db,user,org){
  return (await db.prepare('SELECT role FROM ra_org_roles WHERE organization_id=? AND user_id=?').bind(org.id,user.id).first())?.role||null;
 }
 export async function organization(db,key,mode=typeof key==='number'?'id':'auto'){
- const select='SELECT o.*,COALESCE(s.deleted,0) AS deleted FROM organizations o LEFT JOIN ra_org_state s ON s.organization_id=o.id WHERE ';
+ const select='SELECT o.*,COALESCE(s.deleted,0) AS deleted,COALESCE(op.is_private,0) AS is_private FROM organizations o LEFT JOIN ra_org_state s ON s.organization_id=o.id LEFT JOIN ra_org_privacy op ON op.organization_id=o.id WHERE ';
  if(mode==='id')return db.prepare(select+'o.id=?').bind(key).first();
  const bySlug=await db.prepare(select+'o.slug=?').bind(String(key)).first();
  return bySlug||(mode==='auto'&&/^\d+$/.test(String(key))?await db.prepare(select+'o.id=?').bind(Number(key)).first():null);
@@ -28,6 +29,7 @@ export async function requireDocument(db,user,kind,id,edit=false){
  const editable=await canEdit(db,user,kind,doc);
  if(kind==='page'){
   const org=await organization(db,doc.organization_id);if(!org||org.deleted)fail(404,'Organization not found.');
+  await requireOrgAccess(db,user,org);
  }
  if(edit){requireUser(user);if(!editable)fail(403,'You do not have permission to edit this record.');}
  else if((doc.state_status!=='published'||doc.on_hold)&&!editable)fail(404,'Record not found.');
@@ -55,7 +57,7 @@ export async function saveDocument(db,user,kind,body,id=null,{ownerAction}={}){
  let orgId=kind==='page'?Number(body.organization_id??body.organizationId):null;
  if(id){old=await requireDocument(db,user,kind,id,true);orgId=old.organization_id||null;if(+body.version!==+old.version)fail(409,'This record changed in another tab. Reload it before saving. Your text is still in the editor.');}
  else if(kind==='record'){if(!isAdmin(user))fail(403,'Only kaelzvx can create archive records.');}
- else {const org=await organization(db,orgId);if(!org||org.deleted)fail(404,'Organization not found.');if(!['owner','editor'].includes(await orgRole(db,user,org)))fail(403,'An organization owner or editor account is required.');}
+ else {const org=await organization(db,orgId);if(!org||org.deleted)fail(404,'Organization not found.');await requireOrgAccess(db,user,org);if(!['owner','editor'].includes(await orgRole(db,user,org)))fail(403,'An organization owner or editor account is required.');}
  if(kind==='page'){
   if(v.status==='published'){
    if(old?.on_hold)fail(409,'This page is on a moderation hold. You can save a draft while it is reviewed.');
@@ -99,6 +101,7 @@ export async function documentList(db,user,filters={}){
  if(kind==='page'){
   const org=await organization(db,filters.organization_id!==undefined?Number(filters.organization_id):filters.organization);
   if(!org||org.deleted)fail(404,'Organization not found.');
+  await requireOrgAccess(db,user,org);
   where.push('d.organization_id=?');values.push(org.id);
   manage=filters.manage&&['owner','editor'].includes(await orgRole(db,user,org));
  }else manage=filters.manage&&isAdmin(user);

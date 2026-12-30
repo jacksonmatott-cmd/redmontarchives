@@ -28,7 +28,7 @@ for(const name of ['index.html','_worker.js','app.js','styles.css','hub.html','h
 if(deployed.some(x=>x.name.startsWith('dist/')||x.name.startsWith('src/')))throw new Error('The upload archive must contain only prebuilt root files.');
 const upload=await zip(join(output,'Redmont-Archives-Cloudflare-Upload.zip'),deployed);
 let files=[];
-for(const directory of ['src','public','dist','tools','migrations','tests','docs','runner'])files.push(...await tree(join(root,directory)));
+for(const directory of ['src','public','dist','tools','migrations','tests','docs','runner','qwen-host'])files.push(...await tree(join(root,directory)));
 for(const file of ['FEATURES-200.json','FEATURES-200.md','PRIORITIES-100.json','PRIORITIES-100.md','AGENTS.md','package.json','package-lock.json','.gitignore','README.md','START-HERE.txt','UPLOAD-README.txt','START-WINDOWS.cmd','DEPLOY-WINDOWS.cmd','DEPLOY-CLOUDFLARE.cmd','THIRD-PARTY-NOTICES.txt'])files.push(join(root,file));
 const checks=[];for(const path of files.sort())checks.push(hash(await readFile(path))+'  '+relative(root,path).replaceAll('\\','/'));
 const meta={version:VERSION,primary_artifact:'Redmont-Archives-Cloudflare-Upload.zip',automatic_database_upgrade:true,local_build_required_for_user:false,live_deployment_performed:false};

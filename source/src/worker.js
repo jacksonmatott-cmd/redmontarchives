@@ -12,7 +12,7 @@ const aliases={
  '/index.html':'/','/login.html':'/login','/register.html':'/register','/signup.html':'/register','/signup':'/register',
  '/account.html':'/account','/organizations.html':'/organizations','/create-organization.html':'/create-organization','/create-page.html':'/create-page'
 };
-const front=/^\/(?:$|library$|settings$|help$|status$|login$|register$|account$|reset-password$|forgot-password$|create-organization$|create-page$|edit$|search$|ai-privacy$|ai-history$|organizations(?:\/[^/]+(?:\/[^/]+)?)?$|records\/\d+$|archive\/[^/]+$)/;
+const front=/^\/(?:$|research$|research-host$|library$|settings$|help$|status$|login$|register$|account$|reset-password$|forgot-password$|create-organization$|create-page$|edit$|search$|ai-privacy$|ai-history$|organizations(?:\/[^/]+(?:\/[^/]+)?)?$|records\/\d+$|archive\/[^/]+$)/;
 export default {async fetch(request,env,ctx){
  const requestId=crypto.randomUUID(),url=new URL(request.url),path=url.pathname.replace(/\/$/,'')||'/';let response,decoded;
  try{decoded=decodeURIComponent(path);}catch{return new Response('Invalid URL encoding.',{status:400,headers:{'X-Request-ID':requestId}});}
@@ -42,7 +42,7 @@ export default {async fetch(request,env,ctx){
   response.headers.set('Cache-Control','no-cache, must-revalidate');
  }else{
   response=await env.ASSETS.fetch(request);
-  if(!/\.(?:js|css|svg|ico|png|jpg|webp|txt|json)$/.test(path))response=new Response('Page not found.',{status:404,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+  if(!/\.(?:js|css|svg|ico|png|jpg|webp|txt|json|zip)$/.test(path))response=new Response('Page not found.',{status:404,headers:{'Content-Type':'text/plain; charset=utf-8'}});
  }
  response=new Response(request.method==='HEAD'?null:response.body,{status:response.status,headers:response.headers});
  if(!response.headers.has('Content-Security-Policy'))response.headers.set('Content-Security-Policy',archiveCSP);

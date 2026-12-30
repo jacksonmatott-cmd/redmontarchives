@@ -8,7 +8,7 @@ export const empty=(title,body)=>`<div class="empty"><h3>${esc(title)}</h3><p>${
 export const date=n=>{if(!n)return '—';try{return new Intl.DateTimeFormat(undefined,{dateStyle:state.boot?.preferences?.data.date_style||'medium',timeZone:state.boot?.preferences?.data.timezone||'UTC'}).format(new Date(n));}catch{return '—';}};
 export async function api(path,body){
  const r=await fetch(path.startsWith('/api/')?path:'/api/hub'+path,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000),...(body!==undefined?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
- const result=await r.json().catch(()=>({error:'Unreadable response. Please retry.'}));if(!r.ok)throw Error(result.error||'The request failed.');return result;
+ const result=await r.json().catch(()=>({error:'Unreadable response. Please retry.'}));if(!r.ok){const e=Error(result.error||'The request failed.');e.status=r.status;throw e;}return result;
 }
 export function toast(text){$('#hub-toast').textContent=text;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#hub-toast').textContent='',6500);}
 export async function go(route){if(location.hash==='#'+route)await state.refresh();else location.hash=route;}

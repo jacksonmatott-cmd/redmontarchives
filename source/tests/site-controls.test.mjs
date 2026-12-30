@@ -195,7 +195,7 @@ test('moderation gates approvals, individual permissions and every public entry 
   assert.equal(expect(await f.call('/api/stats')).pages, 0);
   assert.doesNotMatch(expect(await f.call('/feed.xml')), /public-notes|Bluewater/);
   assert.doesNotMatch(expect(await f.call('/sitemap.xml')), /public-notes/);
-  assert.deepEqual(expect(await f.post('/api/ask', {question: 'Bluewater minutes', noticeVersion: assistantNoticeVersion}, reporter)).sources, []);
+  expect(await f.post('/api/ask', {question: 'Bluewater minutes', noticeVersion: assistantNoticeVersion}, reporter),410);
   const ownerView = expect(await f.call(direct, {cookie: accountCookie(editor)}));
   assert.equal(ownerView.document.on_hold, 1);
   expect(await f.call('/api/documents/page/' + page.id, {method: 'PUT', body: {...page, status: 'published'},
@@ -290,7 +290,7 @@ test('journal capture, review, retention and exports use bounded metadata withou
   const org = await f.org(user);
   const target = await f.page(user, org.id);
   await f.report(target, user);
-  expect(await f.post('/api/ask', {question: 'Never copied into journal: Bluewater minutes', noticeVersion: assistantNoticeVersion}, user));
+  expect(await f.post('/api/ask', {question: 'Never copied into journal: Bluewater minutes', noticeVersion: assistantNoticeVersion}, user),410);
   expect(await f.settings('services', {registrationsOpen: false}));
   const blocked = await f.register('privacyTestName');
   expect(blocked, 503);
@@ -311,7 +311,7 @@ test('journal capture, review, retention and exports use bounded metadata withou
   expect(await f.act('reopen-journal-event', {id: assistant.id}));
   assert.equal(expect(await f.admin('/logging/events?family=assistant&review=open')).items[0].id, assistant.id);
   expect(await f.settings('logging', {logAssistant: false, logFailures: false, journalDays: 14}));
-  expect(await f.post('/api/ask', {question: 'Another Bluewater question', noticeVersion: assistantNoticeVersion}, user));
+  expect(await f.post('/api/ask', {question: 'Another Bluewater question', noticeVersion: assistantNoticeVersion}, user),410);
   assert.equal(expect(await f.admin('/logging/events?family=assistant')).items.length, 1);
   const secondLogin = await f.login('journalReader');
   expect(secondLogin);

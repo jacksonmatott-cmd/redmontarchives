@@ -18,11 +18,11 @@ const manifest=JSON.parse(Buffer.from(entries['runtime-manifest.json']).toString
 assert.equal(JSON.parse(Buffer.from(entries['features-200.json']).toString()).length,200);assert.doesNotMatch(Buffer.from(entries['index.html']).toString(),/^\s*```/);
 const worker=(await import(pathToFileURL(resolve(output,'_worker.js')))).default;
 const password='Synthetic-Package-Test-2026!',hash=await hashPassword(password);let requests=0,assertions=0;
-for(const stage of ['legacy','2.6']){
+for(const stage of ['legacy','2.6','3.0']){
  const db=openDatabase(':memory:',false);
  try{
   if(stage==='legacy')db.exec(migrations[0].statements.join(';')+';');
-  else {db.exec('CREATE TABLE ra_schema_migrations(id TEXT PRIMARY KEY,checksum TEXT NOT NULL,applied_at TEXT DEFAULT CURRENT_TIMESTAMP)');for(const m of migrations.filter(m=>m.id<'007-'))db.batch([...m.statements.map(s=>db.prepare(s)),db.prepare('INSERT INTO ra_schema_migrations(id,checksum) VALUES(?,?)').bind(m.id,m.checksum)]);}
+  else {db.exec('CREATE TABLE ra_schema_migrations(id TEXT PRIMARY KEY,checksum TEXT NOT NULL,applied_at TEXT DEFAULT CURRENT_TIMESTAMP)');for(const m of migrations.filter(m=>m.id<(stage==='3.0'?'008-':'007-')))db.batch([...m.statements.map(s=>db.prepare(s)),db.prepare('INSERT INTO ra_schema_migrations(id,checksum) VALUES(?,?)').bind(m.id,m.checksum)]);}
   db.prepare("INSERT INTO users(id,username,password_hash) VALUES(17,'kaelzvx',?)").bind(hash).run();db.prepare("INSERT INTO users(id,username,password_hash) VALUES(18,'reader',?)").bind(hash).run();
   db.prepare("INSERT INTO organizations(id,name,slug,owner_user_id) VALUES(3,'Preserved Society','preserved',17)").run();
   db.prepare("INSERT INTO archive_records(id,title,category,content,author_user_id) VALUES(22,'Preserved evidence','Government','<p>Preserved content</p>',17)").run();
@@ -53,9 +53,10 @@ for(const stage of ['legacy','2.6']){
   assert.equal((await call('/api/hub/records/page/42/relations',{cookie:editor,body:{target_kind:'record',target_id:22,type:'related'}})).status,503);assertions+=2;
   ok(await call('/api/hub/records/page/42/personal',{cookie:editor,body:{version:1,progress:'read',note:'Personal notes still work'}}));
   assert.equal((await call('/api/hub/items/'+note.id)).status,401);assert.equal((await call('/source/src/security.js')).status,404);assertions+=2;
-  const hub=await call('/hub');ok(hub);assert.match(hub.data,/hub\.js\?v=3\.0\.0/);assert.doesNotMatch(hub.data,/__VERSION__|```/);assertions+=2;
-  for(const asset of ['/hub.js','/hub.css','/features-200.json'])ok(await call(asset));
+  const hub=await call('/hub');ok(hub);assert.ok(hub.data.includes('hub.js?v='+VERSION));assert.doesNotMatch(hub.data,/__VERSION__|```/);assertions+=2;
+  for(const asset of ['/hub.js','/hub.css','/features-200.json','/research','/research-host','/redmont-qwen-host.zip'])ok(await call(asset));
+  assert.equal(ok(await call('/api/site')).siteName,'Redmont Project');assert.equal(ok(await call('/api/research/status')).paired,false);assertions+=2;
   assert.equal((await call('/hub',{method:'HEAD'})).data,'');assert.equal(db.prepare('SELECT count(*) AS n FROM ra_schema_migrations').first().n,migrations.length);assertions+=2;
  }finally{db.close();}
 }
-console.log(JSON.stringify({version:VERSION,zip,extracted_to:output,scenarios:['legacy automatic upgrade','2.6 automatic upgrade'],requests,assertions,manifest_verified:true,exact_bundled_worker:true},null,2));
+console.log(JSON.stringify({version:VERSION,zip,extracted_to:output,scenarios:['legacy automatic upgrade','2.6 automatic upgrade','3.0 automatic upgrade'],requests,assertions,manifest_verified:true,exact_bundled_worker:true},null,2));

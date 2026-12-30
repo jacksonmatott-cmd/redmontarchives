@@ -3,9 +3,15 @@ import {gzipSync} from 'node:zlib';
 import {cp,rm,mkdir,writeFile,readFile,readdir} from 'node:fs/promises';
 import './generate-schema.mjs';
 import {VERSION} from '../src/version.js';
+import {zipSync} from 'fflate';
 
 await rm('dist',{recursive:true,force:true});await mkdir('dist',{recursive:true});
 await cp('public','dist',{recursive:true});
+const hostFiles={};
+for(const name of (await readdir('qwen-host')).sort()){
+ if(/\.(?:py|cmd|txt|md)$/.test(name))hostFiles[name]=new Uint8Array(await readFile('qwen-host/'+name));
+}
+await writeFile('dist/redmont-qwen-host.zip',zipSync(hostFiles,{level:9,mtime:new Date('2026-12-30T00:00:00Z')}));
 await writeFile('dist/DEPLOY-CLOUDFLARE.cmd',(await readFile('DEPLOY-CLOUDFLARE.cmd','utf8')).replace(/\r?\n/g,'\r\n'));
 await cp('UPLOAD-README.txt','dist/UPLOAD-README.txt');
 await writeFile('dist/index.html',(await readFile('public/index.html','utf8')).replaceAll('__VERSION__',VERSION));

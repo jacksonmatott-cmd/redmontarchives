@@ -31,16 +31,19 @@ export async function readBody(request){
 }
 export function checkOrigin(request){
  const origin=request.headers.get('origin');
- if((origin&&origin!==new URL(request.url).origin)||request.headers.get('sec-fetch-site')==='cross-site')fail(403,'Please submit this request from Redmont Archives.');
+ if((origin&&origin!==new URL(request.url).origin)||request.headers.get('sec-fetch-site')==='cross-site')fail(403,'Please submit this request from Redmont Project.');
 }
 export async function currentUser(request,db){
  const raw=(request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('redmont_session='))?.slice(16);
  if(!raw||raw.length>200)return null;
- return db.prepare(`SELECT u.id,u.username,(NOT ${accountAccessSQL('u')}) AS restricted FROM sessions s JOIN users u ON u.id=s.user_id
+ const sessionHash=await digest(raw);
+ const user=await db.prepare(`SELECT u.id,u.username,(NOT ${accountAccessSQL('u')}) AS restricted FROM sessions s JOIN users u ON u.id=s.user_id
   LEFT JOIN ra_account_controls c ON c.user_id=u.id
   LEFT JOIN ra_moderation_accounts m ON m.user_id=u.id
   WHERE s.session_token_hash=? AND julianday(s.expires_at)>julianday('now') AND COALESCE(c.suspended,0)=0
-    AND COALESCE(m.signup,'approved')='approved'`).bind(await digest(raw)).first();
+    AND COALESCE(m.signup,'approved')='approved'`).bind(sessionHash).first();
+ if(user)Object.defineProperty(user,'sessionHash',{value:sessionHash});
+ return user;
 }
 export const requireUser=(user,allowRestricted=false)=>{if(!user)fail(401,'Log in to continue.');if(user.restricted&&!allowRestricted)fail(403,'This account is restricted. Open /moderation to review your cases and appeals.');return user;};
 export const archiveOwner='kaelzvx';

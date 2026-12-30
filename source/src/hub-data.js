@@ -22,6 +22,7 @@ export async function notice(db,userId,family,title,link,dedupe){
 }
 export async function notifyPublication(db,doc){
  if(doc.status!=='published')return;
+ if(doc.organization_id&&await db.prepare('SELECT 1 FROM ra_org_privacy WHERE organization_id=? AND is_private=1').bind(doc.organization_id).first())return;
  if(doc.kind==='page'&&await db.prepare('SELECT page_id FROM ra_page_holds WHERE page_id=?').bind(doc.id).first())return;
  await db.prepare(`INSERT OR IGNORE INTO ra_hub_notifications(user_id,family,title,link,dedupe,created_at)
  SELECT DISTINCT f.user_id,'records',?,?,?,? FROM ra_hub_follows f LEFT JOIN ra_hub_preferences p ON p.user_id=f.user_id

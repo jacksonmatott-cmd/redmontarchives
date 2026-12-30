@@ -22,8 +22,8 @@ let saving = false;
 const actions = {
   'pause-assistant': {label: 'Pause assistant', confirm: 'Pause assistant questions for all accounts?'},
   'resume-assistant': {label: 'Resume assistant'},
-  'use-archive-excerpts': {label: 'Use excerpts only'},
-  'enable-provider': {label: 'Enable Groq responses'},
+  'use-archive-excerpts': {label: 'Pause AI scoring'},
+  'enable-provider': {label: 'Enable local Qwen scoring'},
   'delete-expired-prompts': {label: 'Clear expired prompts', result: 'expired prompts removed'},
   'delete-prompt': {label: 'Delete prompt', confirm: 'Permanently remove this question from Redmont’s active history?', result: 'prompts removed'},
   'clear-account-prompts': {label: 'Clear prompt history', confirm: 'Permanently remove this account’s questions from Redmont’s active history?', result: 'prompts removed'},
@@ -98,7 +98,7 @@ function table(label, columns, rows) {
 function overview(data) {
   const stats = [['Accounts', data.accounts], ['Suspended accounts', data.suspended],
     ['Retained AI prompts', data.prompts], ['Open corrections', data.open_corrections]];
-  const mode = data.excerpts_only || !data.provider_configured ? 'Published excerpts only' : 'Groq responses enabled';
+  const mode = data.excerpts_only ? 'AI scoring disabled' : 'Local Qwen website research';
   return `<dl class="admin-stats">${stats.map(([label, value]) =>
     `<div><dt>${label}</dt><dd>${number.format(value)}</dd></div>`).join('')}</dl>
     <section class="admin-section">
@@ -107,7 +107,7 @@ function overview(data) {
         ${actionButton(data.paused ? 'resume-assistant' : 'pause-assistant')}
         ${actionButton(data.excerpts_only ? 'enable-provider' : 'use-archive-excerpts')}
       </div>
-      ${data.provider_configured ? '' : '<p class="admin-muted">Groq responses require a configured provider key.</p>'}
+      <p class="admin-muted"><a href="/research-host">Manage local Qwen host & website limit</a>. Historical prompt tools remain available.</p>
     </section>
     <section class="admin-section">
       <h2>Prompt retention</h2>

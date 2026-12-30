@@ -10,4 +10,4 @@ for(const {name,sha256} of manifest.files){
  await copyFile(name,'dist/'+name);
 }
 await copyFile('runtime-manifest.json','dist/runtime-manifest.json');
-console.log('Verified prebuilt Redmont Archives '+manifest.version+' is ready in dist/.');
+console.log('Verified prebuilt Redmont Project '+manifest.version+' is ready in dist/.');

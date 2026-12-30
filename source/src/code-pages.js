@@ -52,7 +52,7 @@ export function codePage(signIn) {
   const body = signIn ? `
     <main class="container section">
       <div class="auth-card">
-        <a class="brand" href="/"><img src="/logo.svg" width="38" height="38" alt="">Redmont Archives</a>
+        <a class="brand" href="/"><img src="/logo.svg" width="38" height="38" alt="">Redmont Project</a>
         <h1>Owner sign-in</h1>
         <p>ArcLink Developer Central</p>
         <form>
@@ -155,7 +155,7 @@ end</pre>
     </form></dialog>`;
   return privateResponse(`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>${title} | Redmont Archives</title><link rel="icon" href="/favicon.svg">
+<title>${title} | Redmont Project</title><link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="${style}?v=${VERSION}">
 <script type="module" src="${script}?v=${VERSION}"></script></head><body>${body}</body></html>`, 'text/html');
 }

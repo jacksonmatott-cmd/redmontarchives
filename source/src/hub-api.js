@@ -9,6 +9,7 @@ import {assistantNoticeVersion} from './assistant-policy.js';
 import {features} from './hub-features.js';
 export async function hubAPI(request,env,user,body,url,settings){
  const path=url.pathname.replace(/\/$/,'').slice('/api/hub'.length),method=request.method,db=env.DB,q=url.searchParams;
+ if(/^\/ai\/threads\/[^/]+\/ask$/.test(path)&&method==='POST')fail(410,'Open /research for local Qwen website research.');
  if(path==='/features'&&method==='GET')return json({version:'3.0.0',features});
  if(path==='/bootstrap'&&method==='GET'){
   const staff=user?await hubStaffAccess(db,user):null;

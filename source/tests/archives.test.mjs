@@ -1,3 +1,4 @@
+import {historicalAssistant} from './legacy-assistant-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -28,7 +29,7 @@ async function fixture(){
  async function call(path,{method='GET',body,user,cookie,origin,ip,headers={}}={}){
   if(user){const raw='test-token-'+user.id;db.prepare('INSERT OR IGNORE INTO sessions(user_id,session_token_hash,expires_at) VALUES(?,?,?)').bind(user.id,await digest(raw),'2099-01-01T00:00:00Z').run();cookie='redmont_session='+raw;}
   const request=new Request('https://archives.test'+path,{method,headers:{'Content-Type':'application/json','CF-Connecting-IP':ip||'192.0.2.'+ipCounter++,...(cookie?{Cookie:cookie}:{}),...(origin?{Origin:origin}:{}),...headers},...(body!==undefined?{body:JSON.stringify(body)}:{})});
-  const response=await worker.fetch(request,env,{});let data;const text=await response.text();try{data=JSON.parse(text);}catch{data=text;}
+  const response=await (path==='/__historical/api/ask'||path==='/__historical/api/organization-ai'?historicalAssistant(new Request(request.url.replace('/__historical',''),request),env):worker.fetch(request,env,{}));let data;const text=await response.text();try{data=JSON.parse(text);}catch{data=text;}
   return {status:response.status,data,headers:response.headers};
  }
  return {db,env,users,org,password,call};
@@ -85,15 +86,15 @@ test('drafts and archived organizations never leak through public APIs, search, 
  await saveDocument(f.db,f.users.owner,'page',page(f.org,{title:'Zebratoken published history',content:'<p>Zebratoken public facts.</p>'}));
  await saveDocument(f.db,f.users.owner,'page',page(f.org,{title:'Secrettoken private draft',slug:'secret',status:'draft',content:'<p>Secrettoken must stay private.</p>'}));
  assert.equal((await f.call('/api/search?q=Secrettoken')).data.results.length,0);
- assert.equal((await f.call('/api/ask',{method:'POST',user:f.users.viewer,body:{question:'Secrettoken private',noticeVersion:assistantNoticeVersion}})).data.sources.length,0);
- const publicAsk=await f.call('/api/ask',{method:'POST',user:f.users.viewer,body:{question:'Zebratoken history',noticeVersion:assistantNoticeVersion}});assert.equal(publicAsk.status,200);assert.equal(publicAsk.data.mode,'archive-excerpts');assert.equal(publicAsk.data.sources.length,1);
+ assert.equal((await f.call('/__historical/api/ask',{method:'POST',user:f.users.viewer,body:{question:'Secrettoken private',noticeVersion:assistantNoticeVersion}})).data.sources.length,0);
+ const publicAsk=await f.call('/__historical/api/ask',{method:'POST',user:f.users.viewer,body:{question:'Zebratoken history',noticeVersion:assistantNoticeVersion}});assert.equal(publicAsk.status,200);assert.equal(publicAsk.data.mode,'archive-excerpts');assert.equal(publicAsk.data.sources.length,1);
  assert.equal((await f.call(`/api/organizations/${f.org.id}/pages?manage=1`,{user:f.users.outsider})).data.pages.length,1);
  assert.equal((await f.call(`/api/organizations/${f.org.id}/pages?manage=1`,{user:f.users.editor})).data.pages.length,2);
  await f.call(`/api/organizations/${f.org.id}`,{method:'PUT',body:{deleted:true},user:f.users.owner});
  assert.equal((await f.call('/api/search?q=Zebratoken')).data.results.length,0);
  assert.equal((await f.call('/api/organizations')).data.organizations.length,0);
  assert.equal((await f.call('/api/organization-page/test-society/about')).status,404);
- assert.equal((await f.call('/api/organization-ai',{method:'POST',user:f.users.viewer,body:{organization:'test-society',question:'Zebratoken'}})).status,404);
+ assert.equal((await f.call('/__historical/api/organization-ai',{method:'POST',user:f.users.viewer,body:{organization:'test-society',question:'Zebratoken'}})).status,404);
  await f.call(`/api/organizations/${f.org.id}`,{method:'PUT',body:{deleted:false},user:f.users.owner});assert.equal((await f.call('/api/search?q=Zebratoken')).data.results.length,1);
 });
 test('registration, login, one-time password reset and session revocation work with legacy password hashes',async t=>{
@@ -150,7 +151,7 @@ test('the first edit to a legacy record preserves its original content as a revi
  const doc=await saveDocument(f.db,f.users.kaelzvx,'record',record({version:1}),result.meta.last_row_id);
  assert.equal(doc.version,2);const original=f.db.prepare("SELECT content FROM ra_revisions WHERE kind='record' AND document_id=? AND version=1").bind(doc.id).first();assert.equal(original.content,'Original text\nSecond line');
 });
-test('assistant receives only published passages and falls back when model citations are invalid',async t=>{
+test('historical assistant utilities receive only published passages and falls back when model citations are invalid',async t=>{
  const f=await fixture();t.after(()=>f.db.close());
  await saveDocument(f.db,f.users.kaelzvx,'record',record({title:'Cobalt published record',content:'<p>Cobalt public evidence.</p>'}));
  await saveDocument(f.db,f.users.kaelzvx,'record',record({title:'Cobalt confidential draft',content:'<p>TOPSECRET draft evidence.</p>',status:'draft'}));
@@ -164,8 +165,8 @@ test('assistant receives only published passages and falls back when model citat
   const answer=valid?{answer:'Cobalt is documented in the published evidence [1].',citations:[1]}:{answer:'Unsupported citation [99].',citations:[99]};
   return Response.json({choices:[{message:{content:JSON.stringify(answer)}}]});
  };
- const fallback=await f.call('/api/ask',{method:'POST',user:f.users.viewer,body:{question:'Cobalt public record',noticeVersion:assistantNoticeVersion}});assert.equal(fallback.data.mode,'archive-excerpts');assert.equal(fallback.data.sources.length,1);
- valid=true;const supported=await f.call('/api/ask',{method:'POST',user:f.users.viewer,body:{question:'Cobalt public record',noticeVersion:assistantNoticeVersion}});assert.equal(supported.data.mode,'ai');assert.equal(supported.data.sources[0].number,1);assert.match(supported.data.sources[0].url,/^\/records\/\d+$/);
+ const fallback=await f.call('/__historical/api/ask',{method:'POST',user:f.users.viewer,body:{question:'Cobalt public record',noticeVersion:assistantNoticeVersion}});assert.equal(fallback.data.mode,'archive-excerpts');assert.equal(fallback.data.sources.length,1);
+ valid=true;const supported=await f.call('/__historical/api/ask',{method:'POST',user:f.users.viewer,body:{question:'Cobalt public record',noticeVersion:assistantNoticeVersion}});assert.equal(supported.data.mode,'ai');assert.equal(supported.data.sources[0].number,1);assert.match(supported.data.sources[0].url,/^\/records\/\d+$/);
 });
 test('expired sessions and password changes during sign-in cannot create authorized sessions',async t=>{
  const f=await fixture();t.after(()=>f.db.close());const admin=f.users.kaelzvx;

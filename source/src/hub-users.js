@@ -1,3 +1,4 @@
+import {requireOrgAccess} from './org-privacy.js';
 import {fail,requireUser} from './security.js';
 import {requireDocument,organization,publicDocument} from './documents.js';
 import {id,text,uuid,pick,color,tags,webURL,flag,parse,changed,ownItem,version} from './hub-data.js';
@@ -69,12 +70,12 @@ export async function userRoutes(path,method,db,user,body,q){
  if(path==='/follows'){
   if(method==='GET'){
    const rows=(await db.prepare('SELECT * FROM ra_hub_follows WHERE user_id=? ORDER BY created_at DESC LIMIT 100').bind(user.id).all()).results,items=[];
-   for(const r of rows)try{if(r.kind==='organization'){const org=await organization(db,r.target_id);if(org&&!org.deleted)items.push({...r,title:org.name,url:'/hub#organization/'+org.id});}else{const d=publicDocument(r.kind,await requireDocument(db,null,r.kind,r.target_id));items.push({...r,title:d.title,url:d.url});}}catch{}
+   for(const r of rows)try{if(r.kind==='organization'){const org=await organization(db,r.target_id);if(org&&!org.deleted){await requireOrgAccess(db,user,org);items.push({...r,title:org.name,url:'/hub#organization/'+org.id});}}else{const d=publicDocument(r.kind,await requireDocument(db,null,r.kind,r.target_id));items.push({...r,title:d.title,url:d.url});}}catch{}
    return {items};
   }
   if(method==='POST'){
    const kind=pick(body.kind,['record','page','organization']),target=id(body.target_id),follow=flag(body.follow,true);
-   if(follow){if(kind==='organization'){const o=await organization(db,target);if(!o||o.deleted)fail(404,'Organization not found.');}else await requireDocument(db,null,kind,target);
+   if(follow){if(kind==='organization'){const o=await organization(db,target);if(!o||o.deleted)fail(404,'Organization not found.');await requireOrgAccess(db,user,o);}else await requireDocument(db,null,kind,target);
     await db.prepare('INSERT OR IGNORE INTO ra_hub_follows(user_id,kind,target_id,created_at) VALUES(?,?,?,?)').bind(user.id,kind,target,Date.now()).run();
    }else await db.prepare('DELETE FROM ra_hub_follows WHERE user_id=? AND kind=? AND target_id=?').bind(user.id,kind,target).run();return {success:true};
   }

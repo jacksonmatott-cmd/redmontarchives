@@ -1,3 +1,14 @@
+# Redmont Project 4.0 source
+
+This update adds local Qwen website research and password-protected private organizations while retaining all existing administration tools and data.
+
+Read [Release 4.0](docs/RELEASE-4.0.md) and [the Windows companion guide](qwen-host/README.md).
+
+Developer checks: `npm ci`, `npm test`, `npm run build`, `node tools/sync-runtime.mjs`. The website is delivered prebuilt; end users do not run these commands. Companion checks: `python -m unittest discover -s qwen-host/tests -v`.
+
+<details>
+<summary>Previous source documentation</summary>
+
 # Redmont Archives 3.0
 
 The **Research Workspace** is available at `/hub` and in the main navigation. [The 200-feature catalog](FEATURES-200.md) lists 40 user, 45 organization, 55 record, 45 AI and 15 staff capabilities. Read [the release guide](docs/RELEASE-3.0.md) for workflows, access rules, data limits and deployment, and [validation](docs/VALIDATION-3.0.md) for verification.
@@ -75,6 +86,8 @@ Packaging builds the application and writes both the upload ZIP and this source 
 
 Do not modify a previously shipped SQL migration. Add a new ordered migration, test an upgrade from the previous version, rebuild, then verify the extracted upload archive. All server migration statements and version markers are bundled into `_worker.js`.
 
-For a local sample site, use `START-WINDOWS.cmd`, or run `npm run demo` and `npm run dev` after building. Local sample login: `kaelzvx` / `RedmontDemo-2026!`. Sample accounts and data stay under `.local` and are excluded from deployment.
+For a local sample site, use `START-WINDOWS.cmd`, or run `npm run demo` and `npm run dev` after building. The seeding command prints credentials for its disposable local sample accounts. Sample accounts and data stay under `.local` and are excluded from deployment.
 
 The live domain has not been deployed by creation of this package. See `docs/VALIDATION.md` for verification and limits.
+
+</details>

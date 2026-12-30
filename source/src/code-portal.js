@@ -70,7 +70,7 @@ ${head}
 function menuPage() {
   return shell('ArcLink Developer Central', `
     <header class="portal-top menu-top">
-      <a href="/" class="archive-link"><img src="/logo.svg" width="28" height="28" alt="">Redmont Archives</a>
+      <a href="/" class="archive-link"><img src="/logo.svg" width="28" height="28" alt="">Redmont Project</a>
       <a href="${adminPath}" class="admin-link">Admin tools</a>
       <a href="/moderation" class="admin-link">Staff Operations</a>
       ${signOut}

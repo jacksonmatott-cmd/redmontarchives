@@ -1,3 +1,4 @@
+import {historicalAssistant} from './legacy-assistant-fixture.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import worker from '../src/worker.js';
@@ -31,11 +32,12 @@ async function fixture(t, previous = false) {
     ASSETS: {fetch: async () => new Response('<!doctype html><h1>Public archive</h1>')}
   };
   async function call(path, {method = 'GET', body, cookie, origin, ip = '192.0.2.16'} = {}) {
-    const response = await worker.fetch(new Request('https://archives.test' + path, {
+    const request = new Request('https://archives.test' + path.replace('/__historical',''), {
       method, headers: {'Content-Type': 'application/json', 'CF-Connecting-IP': ip,
         ...(cookie ? {Cookie: cookie} : {}), ...(origin ? {Origin: origin} : {})},
       ...(body === undefined ? {} : {body: JSON.stringify(body)})
-    }), env, {});
+    });
+    const response = path.startsWith('/__historical/') ? await historicalAssistant(request,env) : await worker.fetch(request,env,{});
     const result = await response.text();
     return {status: response.status, headers: response.headers,
       value: response.headers.get('content-type')?.includes('application/json') ? JSON.parse(result) : result};
@@ -57,11 +59,11 @@ async function fixture(t, previous = false) {
   const act = (action, id, version) => owner('/action', {method: 'POST', body: {action, id, version}});
   const cookie = username => readCookie(username === 'alice' ? alice : bob);
   const ask = (username, question, path = '/api/ask', extra = {}) =>
-    call(path, {method: 'POST', cookie: username ? cookie(username) : undefined, body: {question, noticeVersion: assistantNoticeVersion, ...extra}});
+    call('/__historical'+path, {method: 'POST', cookie: username ? cookie(username) : undefined, body: {question, noticeVersion: assistantNoticeVersion, ...extra}});
   return {db, env, call, readCookie, session, cookie, ask, act, owner, login, alice: alice.value.user, bob: bob.value.user};
 }
 
-test('prompt logs are encrypted, attributable, owner-only, and visible or deletable by their own authors', async t => {
+test('historical prompt logs are encrypted, attributable, owner-only, and visible or deletable by their own authors', async t => {
   const f = await fixture(t);
   const query = 'Who signed <img src=x onerror=alert(1)>?';
   assert.equal((await f.ask(null, 'Anonymous question')).status, 401);

@@ -1,3 +1,21 @@
+# Redmont Project 4.0
+
+A shared home for information, websites and data for creators and advertisers. This repository continues powering the existing Redmont website and Cloudflare Pages project.
+
+- **Website research:** `/research` returns only website links and 1–10 credibility estimates from Qwen running on the owner’s computer.
+- **Owner controls:** `/research-host` pairs/revokes the local host and sets the website maximum (1–30).
+- **Private organizations:** enable Private and an entry password during creation or in organization settings. Private spaces are hidden from public discovery; entry is session bound and password protected.
+- **Existing tools:** accounts, records, editors, organizations, moderation, Staff Operations and the owner’s Developer Central/admin tools remain available.
+
+The prebuilt runtime lives at the repository root and in `dist/`. Editable code is in `source/`. The existing `DB` binding, domain, data and deployment project are retained. Migration 008 applies automatically. No manual SQL or DNS change is needed.
+
+Download the companion from the deployed owner page, extract it on the Windows computer, and open `START-REDMONT-HOST.cmd`. Python 3.11+, Ollama and an installed local Qwen model are required. Pair with a token created in the owner page and keep the host running. Qwen inference stays local; web search services receive the prompt. Credibility scores are estimates, not guarantees.
+
+See [release details](source/docs/RELEASE-4.0.md) and [companion setup](source/qwen-host/README.md).
+
+<details>
+<summary>Previous deployment documentation</summary>
+
 # Redmont Archives 3.0
 
 Open **Workspace** at `/hub` for synced collections, research notes, advanced record exploration, organization membership and events, threaded AI research, and record submissions. [Read the 200-feature list](source/FEATURES-200.md) and [release guide](source/docs/RELEASE-3.0.md). The update focuses 185 capabilities on users, organizations, records and AI, with 15 for staff.
@@ -30,3 +48,5 @@ See the [configuration guide](source/docs/CODE-WORKSPACE.md) to enable ArcLink D
 [Read the complete implemented list](PRIORITIES-100.md). New tools include advanced search, a browser-local library, reading preferences, editorial notes and tags, correction reports, session controls, RSS and sitemap feeds, and additional editor structure tools. The in-product Help page also lists all 100 priorities.
 
 Historical 2.1 verification is in [its release validation](source/docs/VALIDATION-2.1.md). Run `npm run release` in `source/` to test, rebuild and synchronize runtime copies automatically. The root build validates asset hashes before deploying.
+
+</details>

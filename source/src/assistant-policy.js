@@ -10,11 +10,11 @@ export const aiPrivacyNotice = `
     <a href="/ai-privacy">AI privacy policy</a>
   </p>`;
 
-export const aiPrivacyPolicy = `
+const legacyPrivacyPolicy = `
   <h1>AI privacy policy</h1>
   <section class="panel ai-policy">
     <h2>What the assistant can access</h2>
-    <p>The assistant answers questions using published Redmont Archives records and organization pages. It receives your question and matching published excerpts. The assistant has read-only access to those excerpts. Private drafts, account credentials, repositories, and device files are outside its permissions.</p>
+    <p>The assistant answers questions using published Redmont Project records and organization pages. It receives your question and matching published excerpts. The assistant has read-only access to those excerpts. Private drafts, account credentials, repositories, and device files are outside its permissions.</p>
     <h2>Research workspace context</h2>
     <p>In the research workspace, you can explicitly select published records and one of your own notes as context. The assistant also receives up to three earlier exchanges from the same thread. These selections, your workflow instructions, your question and the supplied context are encrypted in the prompt audit history and can be reviewed by the archive owner. Groq receives the selected context when the provider is enabled. Do not include secrets or sensitive personal information.</p>
     <p>Research answers and exchanges are encrypted and available to their owning account for 30 days. Clearing a research thread removes its exchanges and corresponding prompt audit entries from the active database. Deleting a prompt in AI history also removes its linked research exchange. Thread titles, personal notes, templates and collection metadata have account access controls but are not encrypted by this feature. General research answers may use model knowledge; they are marked separately from cited archive evidence and do not imply live web research.</p>
@@ -36,3 +36,5 @@ export const promptResultLabels = {
   'archive-excerpts': 'Archive excerpts',
   failed: 'Failed'
 };
+
+export const aiPrivacyPolicy = `<h1>AI privacy policy · Redmont Project</h1><section class="panel"><h2>Local Qwen website research</h2><p>Your prompt is sent to the project owner's local computer, live web search services, and a Qwen model running locally through Ollama. The program reads public websites and returns only links and credibility estimates. It does not receive your organization pages, notes, password, files or account credentials. Do not include sensitive information in prompts.</p><p>Redmont stores the prompt, account association, time and website/score results in its existing Cloudflare database for up to 30 days. The host operator can read prompts as they are processed. These new queue records use account access controls and are not encrypted by the historical prompt-history feature. You can view and delete your own requests at <a href="/research">Website research</a>. Deletion removes active records; a host already processing a request may have received it. Backups and third-party service retention follow their own policies.</p><p>Search engines receive the prompt. Fetched websites see a page request. No cloud AI provider receives prompts through the new research workflow. Scores are model estimates, not audited trust ratings or guarantees. Unreadable pages are excluded and truncated excerpts receive conservative scores.</p><p>The host connection token permits only research jobs. It cannot access organization pages, accounts, or admin tools. The owner can revoke it at any time.</p></section><details><summary>Historical AI history from earlier versions</summary><p>The earlier Groq generation endpoints have been retired. Existing encrypted logs and their audit/deletion tools remain available under the policy that applied when they were created.</p>${legacyPrivacyPolicy}</details>`;

@@ -15,7 +15,7 @@ export async function moderationPage(request,env,path){
  if(path.endsWith('/styles.css'))return privateResponse(css,'text/css');
  if(path!=='/moderation')return codeNotFound();
  return privateResponse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
- <meta name="robots" content="noindex,nofollow"><title>Staff Operations | Redmont Archives</title><link rel="icon" href="/favicon.svg">
+ <meta name="robots" content="noindex,nofollow"><title>Staff Operations | Redmont Project</title><link rel="icon" href="/favicon.svg">
  <link rel="stylesheet" href="/moderation/styles.css?v=${VERSION}"><script type="module" src="/moderation/app.js?v=${VERSION}"></script></head>
  <body><a class="skip" href="#workspace">Skip to workspace</a><div id="mod-root"><p class="loading">Opening Staff Operations…</p></div>
  <dialog id="mod-dialog" aria-labelledby="dialog-title"><header><h2 id="dialog-title"></h2><button type="button" id="dialog-close" aria-label="Close dialog">Close</button></header>

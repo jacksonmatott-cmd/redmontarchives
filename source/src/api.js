@@ -14,11 +14,13 @@ import {journalResponse, publicAction} from './service-journal.js';
 import {enforcePublicServices} from './service-controls.js';
 import {moderationAPI} from './moderation-api.js';
 import {hubAPI} from './hub-api.js';
+import {publicOrgSQL,requireOrgAccess,privacyValues,organizationPrivacyRoute} from './org-privacy.js';
+import {researchRoute} from './research.js';
 
 const positive=value=>{const n=Number(value);if(!Number.isSafeInteger(n)||n<1)fail(400,'Invalid record ID.');return n;};
 async function ownerOnly(db,user,org){requireUser(user);if(!org)fail(404,'Organization not found.');if(await orgRole(db,user,org)!=='owner')fail(403,'Only the organization owner can do this.');}
 async function orgList(db,user,mine=false){
- const results=await db.prepare(`SELECT o.*,COALESCE(s.deleted,0) AS deleted FROM organizations o LEFT JOIN ra_org_state s ON s.organization_id=o.id ${mine?'WHERE (o.owner_user_id=? OR EXISTS(SELECT 1 FROM ra_org_roles r WHERE r.organization_id=o.id AND r.user_id=?))':'WHERE COALESCE(s.deleted,0)=0'} ORDER BY o.name LIMIT 500`).bind(...(mine?[user.id,user.id]:[])).all();
+ const results=await db.prepare(`SELECT o.*,COALESCE(s.deleted,0) AS deleted,COALESCE(op.is_private,0) AS is_private FROM organizations o LEFT JOIN ra_org_state s ON s.organization_id=o.id LEFT JOIN ra_org_privacy op ON op.organization_id=o.id ${mine?'WHERE (o.owner_user_id=? OR EXISTS(SELECT 1 FROM ra_org_roles r WHERE r.organization_id=o.id AND r.user_id=?))':'WHERE COALESCE(s.deleted,0)=0 AND '+publicOrgSQL('o')} ORDER BY o.name LIMIT 500`).bind(...(mine?[user.id,user.id]:[])).all();
  return Promise.all(results.results.map(async org=>({...org,role:await orgRole(db,user,org)})));
 }
 export async function api(request,env,requestId){
@@ -43,6 +45,10 @@ async function handleAPI(request,env,context){
   const user=await currentUser(request,db);
   context.actorId=user?.id;
   if(user?.restricted&&!['/api/me','/api/logout'].includes(path)&&!path.startsWith('/api/mod/'))fail(403,'This account is restricted. Open /moderation to review your cases and appeals.');
+  if(['/api/ask','/api/organization-ai'].includes(path)&&method==='POST')fail(410,'Open /research for local Qwen website research.');
+  const research=await researchRoute(path,method,request,env,user,body);if(research)return research;
+  if(/\/privacy$/.test(path)&&method!=='GET'&&!settings.organizationWritesOpen)fail(503,'Organization changes are temporarily paused.');
+  const privacy=await organizationPrivacyRoute(path,method,request,db,user,body,organization);if(privacy)return privacy;
   if(path.startsWith('/api/mod/'))return await moderationAPI(request,env,user,body,url);
   if(path.startsWith('/api/hub/'))return await hubAPI(request,env,user,body,url,settings);
   if(path.startsWith('/api/staff/'))return await staffDeskAPI(env,method,path.slice('/api/staff'.length),body,url.searchParams,user);
@@ -71,9 +77,11 @@ async function handleAPI(request,env,context){
    if(!name||name.length>100||description.length>2000||!(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))||slug.length<2||slug.length>100)fail(400,'Enter a name, description and a valid organization URL.');
    if(/^\d+$/.test(slug))fail(400,'The organization URL must include at least one letter.');
    if(await organization(db,slug))fail(409,'That organization URL is already in use.');
+   const privacy=await privacyValues({is_private:body.is_private??false,password:body.password});
    await db.batch([
     db.prepare('INSERT INTO organizations(name,slug,description,owner_user_id) VALUES(?,?,?,?)').bind(name,slug,description,user.id),
     db.prepare("INSERT INTO organization_members(organization_id,user_id,status) SELECT id,?,'active' FROM organizations WHERE slug=?").bind(user.id,slug),
+    db.prepare('INSERT INTO ra_org_privacy(organization_id,is_private,password_hash) SELECT id,?,? FROM organizations WHERE slug=?').bind(privacy.is_private,privacy.password_hash,slug),
     db.prepare("INSERT INTO ra_audit(actor_user_id,organization_id,action,details) SELECT ?,id,'create_organization',? FROM organizations WHERE slug=?").bind(user.id,JSON.stringify({name}),slug)
    ]);
    return json({success:true,organization:await organization(db,slug)},201);
@@ -83,6 +91,7 @@ async function handleAPI(request,env,context){
    const org=await organization(db,decodeURIComponent(match[2]),match[1]?'id':'auto');if(!org)fail(404,'Organization not found.');
    const role=await orgRole(db,user,org),sub=match[3];
    if(org.deleted&&role!=='owner')fail(404,'Organization not found.');
+   await requireOrgAccess(db,user,org);
    if(!sub&&method==='GET')return json({organization:{...org,role},can_edit:!org.deleted&&['owner','editor'].includes(role)});
    if(!sub&&(method==='PUT'||method==='DELETE')){
     await ownerOnly(db,user,org);
@@ -164,6 +173,7 @@ async function handleAPI(request,env,context){
   }
   if((path==='/api/search'||path==='/api/organization-search')&&method==='GET'){
    let org=null;if(url.searchParams.get('organization')){org=await organization(db,url.searchParams.get('organization'),'slug');if(!org||org.deleted)fail(404,'Organization not found.');}
+   if(org)await requireOrgAccess(db,user,org);
    const all=await search(db,url.searchParams.get('q'),org,500,Object.fromEntries(url.searchParams));
    const offset=Math.max(0,Math.min(10000,Math.floor(Number(url.searchParams.get('offset'))||0))),limit=Math.max(1,Math.min(100,Math.floor(Number(url.searchParams.get('limit'))||settings.searchPageSize)));
    return json({query:url.searchParams.get('q')||'',organization:org,results:all.slice(offset,offset+limit),total:all.length,offset,limit});
@@ -172,6 +182,7 @@ async function handleAPI(request,env,context){
    requireUser(user);
    let org=null;const key=body.organization||body.organizationSlug;
    if(key){org=await organization(db,key);if(!org||org.deleted)fail(404,'Organization not found.');}
+   if(org)await requireOrgAccess(db,user,org);
    if(path==='/api/organization-ai'&&!org)fail(400,'Select an organization.');
    return await submitPrompt(request,env,user,body,org);
   }

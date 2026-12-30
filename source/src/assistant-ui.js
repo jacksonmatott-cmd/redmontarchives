@@ -1,25 +1,9 @@
 import {aiPrivacyNotice, assistantNoticeVersion, promptHistoryDays, promptResultLabels} from './assistant-policy.js';
 
-export function assistantForm(user) {
-  const login = '/login?next=' + encodeURIComponent(location.pathname + location.search + '#archive-assistant');
-  return `<section class="panel archive-assistant" id="archive-assistant">
-    <h2>Archive assistant</h2>
-    <form id="assistant-form" method="post">
-      <label for="assistant-question">Your question</label>
-      <textarea id="assistant-question" name="question" required minlength="3" maxlength="1000" rows="3"
-        aria-describedby="assistant-privacy-notice" placeholder="Ask about a published record" ${user ? '' : 'disabled'}></textarea>
-      ${aiPrivacyNotice}
-      <div class="actions">
-        ${user ? '<button type="submit" class="primary">Ask assistant</button><a href="/ai-history">Your AI history</a>'
-          : '<a class="button secondary" href="' + login + '">Log in to ask</a>'}
-      </div>
-      <p id="assistant-access" class="muted" role="status"></p>
-    </form>
-    <div id="assistant-answer" aria-live="polite"></div>
-  </section>`;
-}
+export function assistantForm(){return `<section class="panel archive-assistant" id="archive-assistant"><h2>Website research</h2><p>Find websites with a local Qwen credibility score.</p><a class="button primary" href="/research">Find credible websites</a></section>`;}
 
 export function wireAssistant({api, send, esc, sourceList, user, organization}) {
+ if(!document.getElementById('assistant-form'))return;
   if (!user) return;
   const form = document.getElementById('assistant-form');
   const question = form.elements.question;

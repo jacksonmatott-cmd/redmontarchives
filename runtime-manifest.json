@@ -1,9 +1,9 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "files": [
     {
       "name": "404.html",
-      "sha256": "6cee7cf1836248bc709c8c7d676d03300c01f025e24632ea185459eaf07cd191"
+      "sha256": "a3cce58956fb780eae481b53b9a931e324aa2baaf5b61fe9e2972757a159158d"
     },
     {
       "name": "DEPLOY-CLOUDFLARE.cmd",
@@ -19,11 +19,11 @@
     },
     {
       "name": "_worker.js",
-      "sha256": "5f4d4b672e0a72ebdd6eb3a3ebdc9ee8aae5ab4c4f9510fe68b4082f543144a5"
+      "sha256": "82b50a2973f4becc61355cbd0514f1925afc5764a304f1effee6daea228455ff"
     },
     {
       "name": "app.js",
-      "sha256": "ef83d2e4676fc9cf2843ed7945a991ed33251b6f95ef8d54e34be2b6746ad879"
+      "sha256": "79c9b28856f551ef51c8db65e8fa34080a29329f734f621689b95c6055435a5e"
     },
     {
       "name": "favicon.ico",
@@ -43,15 +43,15 @@
     },
     {
       "name": "hub.html",
-      "sha256": "c2395f892c6f5dfcffabddbfc48db0402624877fabbabbe0ccfec0f6950122ef"
+      "sha256": "905e604f9c01dc8d173d96762b0fa4fd48b4d326f803f176342f92452a5382ff"
     },
     {
       "name": "hub.js",
-      "sha256": "c31f30be876c062a07cd80ddd63c510b07a4ca0ac40d0f7c2f2400ff0514f536"
+      "sha256": "c7452497ed372f0a527c9d68143ae26ad144681ff4c64df5c856f38414251563"
     },
     {
       "name": "index.html",
-      "sha256": "269a6a5928cabf082a4295eb1521159df1e6c21d149a310c136392ae89fe296d"
+      "sha256": "b8a46107216748bc7d397557943cfa71ef36d95ca45824983f660fafe66c448a"
     },
     {
       "name": "logo.svg",
@@ -60,6 +60,14 @@
     {
       "name": "priorities.json",
       "sha256": "0239dc054d7315ced37042027545f20e490efc37b4846a6721fc3c104065bf3c"
+    },
+    {
+      "name": "redmont-qwen-host.zip",
+      "sha256": "1b838128ad149dcee1d68f9c3bf8b659888baa04fd13b906310149e1c62127d7"
+    },
+    {
+      "name": "research.css",
+      "sha256": "c0ef7aa6ef6f436e935c9dc28d9fe681d761fce8c64cf37d1b464401151be8b8"
     },
     {
       "name": "robots.txt",

@@ -14,7 +14,7 @@ export function publicAction(path, method, body) {
   if (method === 'GET' || method === 'HEAD') return null;
   if (path === '/api/register') return {family: 'registrations', event: 'account-registration'};
   if (path === '/api/login' || path === '/api/logout') return {family: 'auth', event: path === '/api/login' ? 'account-sign-in' : 'account-sign-out'};
-  if (path === '/api/ask' || path === '/api/organization-ai') return {family: 'assistant', event: 'assistant-request'};
+  if (path === '/api/ask' || path === '/api/organization-ai' || path === '/api/research/jobs') return {family: 'assistant', event: 'assistant-request'};
   if (/^\/api\/documents\/(record|page)\/\d+\/report$/.test(path)) return {family: 'corrections', event: 'correction-submitted'};
   const editing = path.match(/^\/api\/documents\/(record|page)\/\d+(?:\/(details|duplicate|restore))?$/);
   const page = editing?.[1] === 'page' || path === '/api/create-page' || path === '/api/organization-page-create' ||

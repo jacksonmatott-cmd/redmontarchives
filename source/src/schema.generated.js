@@ -134,5 +134,19 @@ export const migrations = [
       "CREATE TABLE IF NOT EXISTS ra_hub_handover(id INTEGER PRIMARY KEY AUTOINCREMENT,author_user_id INTEGER NOT NULL REFERENCES users(id),title TEXT NOT NULL,body TEXT NOT NULL,pinned INTEGER NOT NULL DEFAULT 0,version INTEGER NOT NULL DEFAULT 1,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)",
       "CREATE TABLE IF NOT EXISTS ra_hub_reports(id INTEGER PRIMARY KEY AUTOINCREMENT,reporter_user_id INTEGER NOT NULL REFERENCES users(id),post_id INTEGER NOT NULL REFERENCES ra_hub_org_posts(id),message TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','resolved')),decision TEXT NOT NULL DEFAULT '',version INTEGER NOT NULL DEFAULT 1,created_at INTEGER NOT NULL)"
     ]
+  },
+  {
+    "id": "008-redmont-project.sql",
+    "checksum": "2b4ad62f2355c7e0437c172bfbba03cd1c40328db406ff5d5c8e0edae66928f0",
+    "statements": [
+      "CREATE TABLE IF NOT EXISTS ra_org_privacy (\n organization_id INTEGER PRIMARY KEY REFERENCES organizations(id),\n is_private INTEGER NOT NULL DEFAULT 0 CHECK(is_private IN (0,1)),\n password_hash TEXT NOT NULL DEFAULT '', revision INTEGER NOT NULL DEFAULT 1,\n CHECK(is_private=0 OR length(password_hash)>0)\n)",
+      "CREATE TABLE IF NOT EXISTS ra_org_entry (\n organization_id INTEGER NOT NULL REFERENCES organizations(id),\n session_hash TEXT NOT NULL REFERENCES sessions(session_token_hash) ON DELETE CASCADE,\n revision INTEGER NOT NULL, expires_at INTEGER NOT NULL,\n PRIMARY KEY(organization_id,session_hash)\n)",
+      "CREATE TABLE IF NOT EXISTS ra_research_host (\n id INTEGER PRIMARY KEY CHECK(id=1), token_hash TEXT NOT NULL DEFAULT '',\n label TEXT NOT NULL DEFAULT 'My Qwen computer', last_seen INTEGER NOT NULL DEFAULT 0,\n max_websites INTEGER NOT NULL DEFAULT 5 CHECK(max_websites BETWEEN 1 AND 30),\n revision INTEGER NOT NULL DEFAULT 0\n)",
+      "INSERT OR IGNORE INTO ra_research_host(id) VALUES(1)",
+      "CREATE TABLE IF NOT EXISTS ra_research_jobs (\n id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id),\n prompt TEXT NOT NULL,max_websites INTEGER NOT NULL CHECK(max_websites BETWEEN 1 AND 30),\n status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','processing','completed','failed','cancelled')),\n results TEXT NOT NULL DEFAULT '[]',error TEXT NOT NULL DEFAULT '',\n attempts INTEGER NOT NULL DEFAULT 0,lease_hash TEXT NOT NULL DEFAULT '',lease_until INTEGER NOT NULL DEFAULT 0,\n host_hash TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,expires_at INTEGER NOT NULL\n)",
+      "CREATE INDEX IF NOT EXISTS ra_research_jobs_owner ON ra_research_jobs(user_id,created_at DESC)",
+      "CREATE INDEX IF NOT EXISTS ra_research_jobs_queue ON ra_research_jobs(status,created_at)",
+      "UPDATE ra_site_settings SET revision=revision+1,values_json=json_set(values_json,\n '$.siteName','Redmont Project',\n '$.heroEyebrow','Creators · Advertisers · Research',\n '$.heroHeading','Information, websites and data.'||char(10)||'One connected project.',\n '$.heroIntro','Find credible websites with local AI and organize information in spaces built for creators and advertisers.',\n '$.footerMotto','Centralize information. Create with confidence.') WHERE id=1"
+    ]
   }
 ];

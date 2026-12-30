@@ -3,12 +3,13 @@ import {requireDocument,publicDocument} from './documents.js';
 import {plainText,CATEGORIES,cleanContent,cleanSources} from './content.js';
 import {id,text,pick,day,changed,version,parse,ownItem} from './hub-data.js';
 import {requireAllowed} from './moderation-controls.js';
+import {publicOrgSQL} from './org-privacy.js';
 
 const publicSQL=`SELECT 'record' AS kind,d.id,d.title,d.category,d.content,d.updated_at,NULL AS organization_id,'' AS organization_slug,'' AS slug,u.username AS author
  FROM archive_records d LEFT JOIN ra_document_state s ON s.kind='record' AND s.document_id=d.id LEFT JOIN users u ON u.id=d.author_user_id WHERE COALESCE(s.status,'published')='published'
  UNION ALL SELECT 'page',d.id,d.title,'Organization',d.content,d.updated_at,o.id,o.slug,d.slug,'' FROM pages d JOIN organizations o ON o.id=d.organization_id
  LEFT JOIN ra_document_state s ON s.kind='page' AND s.document_id=d.id LEFT JOIN ra_org_state os ON os.organization_id=o.id
- WHERE COALESCE(s.status,d.status)='published' AND COALESCE(os.deleted,0)=0 AND NOT EXISTS(SELECT 1 FROM ra_page_holds h WHERE h.page_id=d.id)`;
+ WHERE COALESCE(s.status,d.status)='published' AND COALESCE(os.deleted,0)=0 AND ${publicOrgSQL('o')} AND NOT EXISTS(SELECT 1 FROM ra_page_holds h WHERE h.page_id=d.id)`;
 const fromSQL=`FROM (${publicSQL}) x LEFT JOIN ra_hub_record_meta m ON m.kind=x.kind AND m.document_id=x.id LEFT JOIN ra_document_details md ON md.kind=x.kind AND md.document_id=x.id`;
 export async function explore(db,q){
  const where=['1=1'],params=[],query=text(q.get('q')||'','Search',200,true),scope=q.get('title')==='1'?'x.title':"x.title||' '||x.content";

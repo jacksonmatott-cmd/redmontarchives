@@ -2,7 +2,8 @@ import {fail,requireUser} from './security.js';
 import {organization,orgRole} from './documents.js';
 import {id,text,tags,color,webURL,day,instant,pick,parse,version,changed,notice,flag} from './hub-data.js';
 import {requireAllowed} from './moderation-controls.js';
-async function access(db,user,key,edit=false,owner=false){const o=await organization(db,id(key));if(!o||o.deleted)fail(404,'Organization not found.');const role=await orgRole(db,user,o);if(edit&&!(owner?role==='owner':['owner','editor'].includes(role)))fail(403,owner?'Organization owner access required.':'An organization owner or editor is required.');return {...o,role};}
+import {requireOrgAccess,publicOrgSQL} from './org-privacy.js';
+async function access(db,user,key,edit=false,owner=false){const o=await organization(db,id(key));if(!o||o.deleted)fail(404,'Organization not found.');await requireOrgAccess(db,user,o);const role=await orgRole(db,user,o);if(edit&&!(owner?role==='owner':['owner','editor'].includes(role)))fail(403,owner?'Organization owner access required.':'An organization owner or editor is required.');return {...o,role};}
 function orgGuard(user,org,owner=false){return `EXISTS(SELECT 1 FROM organizations go LEFT JOIN ra_org_state gs ON gs.organization_id=go.id WHERE go.id=${org.id} AND COALESCE(gs.deleted,0)=0 AND (go.owner_user_id=${user.id}${owner?'':` OR EXISTS(SELECT 1 FROM ra_org_roles gr WHERE gr.organization_id=go.id AND gr.user_id=${user.id} AND gr.role='editor')`}))`;}
 function profileData(v){const contact=text(v.contact_email,'Public contact email',200,true);if(contact&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact))fail(400,'Enter a valid public contact email.');return {mission:text(v.mission,'Mission',2000,true),tagline:text(v.tagline,'Tagline',160,true),category:text(v.category,'Category',60,true),location:text(v.location,'Location',160,true),founded:day(v.founded),website:webURL(v.website),contact_email:contact,color:color(v.color||'#b68b36'),tags:tags(v.tags||[]),membership_open:flag(v.membership_open,true)};}
 function postData(kind,v){
@@ -13,7 +14,7 @@ function postData(kind,v){
 }
 export async function organizationRoutes(path,method,db,user,body,q){
  if(path==='/organizations'&&method==='GET'){
-  const conditions=['COALESCE(s.deleted,0)=0'],bind=[];
+  const conditions=['COALESCE(s.deleted,0)=0',publicOrgSQL('o')],bind=[];
   for(const field of ['category','location'])if(q.get(field)){conditions.push(`instr(lower(COALESCE(json_extract(p.data,'$.${field}'),'')),lower(?))>0`);bind.push(text(q.get(field),field,100));}
   if(q.get('tag')){conditions.push("EXISTS(SELECT 1 FROM json_each(json_extract(p.data,'$.tags')) WHERE lower(value)=lower(?))");bind.push(text(q.get('tag'),'Tag',40));}
   if(q.get('q')){conditions.push('(instr(lower(o.name),lower(?))>0 OR instr(lower(o.description),lower(?))>0)');const query=text(q.get('q'),'Organization search',100);bind.push(query,query);}
@@ -59,7 +60,7 @@ export async function organizationRoutes(path,method,db,user,body,q){
     if(body.id){const old=await db.prepare('SELECT * FROM ra_hub_org_posts WHERE id=? AND organization_id=? AND kind=?').bind(id(body.id),org.id,kind).first();if(!old)fail(404,'Organization post not found.');version(body.version,old.version);key=old.id;
      changed(await db.prepare(`UPDATE ra_hub_org_posts SET title=?,data=?,status=?,pinned=?,version=version+1,updated_at=? WHERE id=? AND organization_id=? AND version=? AND ${orgGuard(user,org)}`).bind(title,JSON.stringify(data),status,body.pinned?1:0,at,key,org.id,old.version).run());
     }else{const r=changed(await db.prepare(`INSERT INTO ra_hub_org_posts(organization_id,kind,title,data,status,pinned,author_user_id,created_at,updated_at) SELECT ?,?,?,?,?,?,?,?,? WHERE ${orgGuard(user,org)}`).bind(org.id,kind,title,JSON.stringify(data),status,body.pinned?1:0,user.id,at,at).run());key=r.meta.last_row_id;}
-    if(kind==='announcement'&&status==='published'&&(!data.expires||Date.parse(data.expires)>at))await db.prepare(`INSERT OR IGNORE INTO ra_hub_notifications(user_id,family,title,link,dedupe,created_at) SELECT f.user_id,'organizations',?,?,?,? FROM ra_hub_follows f LEFT JOIN ra_hub_preferences pref ON pref.user_id=f.user_id WHERE f.kind='organization' AND f.target_id=? AND COALESCE(json_extract(pref.data,'$.notify_organizations'),1)=1`).bind(org.name+': '+title,'/hub#organization/'+org.id,'announcement:'+key+':'+(body.id?body.version+1:1),at,org.id).run();
+    if(!org.is_private&&kind==='announcement'&&status==='published'&&(!data.expires||Date.parse(data.expires)>at))await db.prepare(`INSERT OR IGNORE INTO ra_hub_notifications(user_id,family,title,link,dedupe,created_at) SELECT f.user_id,'organizations',?,?,?,? FROM ra_hub_follows f LEFT JOIN ra_hub_preferences pref ON pref.user_id=f.user_id WHERE f.kind='organization' AND f.target_id=? AND COALESCE(json_extract(pref.data,'$.notify_organizations'),1)=1`).bind(org.name+': '+title,'/hub#organization/'+org.id,'announcement:'+key+':'+(body.id?body.version+1:1),at,org.id).run();
     return {post:parse(await db.prepare('SELECT * FROM ra_hub_org_posts WHERE id=?').bind(key).first())};
    }
   }

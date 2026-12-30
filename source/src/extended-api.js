@@ -2,18 +2,19 @@ import {json,fail,requireUser,isAdmin,digest,rateLimit} from './security.js';
 import {requireDocument,saveDocument,organization,pageVisible} from './documents.js';
 import {parseSources,plainText} from './content.js';
 import {requireAllowed} from './moderation-controls.js';
+import {publicOrgSQL} from './org-privacy.js';
 
 export async function publicIndex(db){
  const records=(await db.prepare("SELECT d.id,d.title,d.category,d.content,d.updated_at,md.tags,'record' AS kind FROM archive_records d LEFT JOIN ra_document_state s ON s.kind='record' AND s.document_id=d.id LEFT JOIN ra_document_details md ON md.kind='record' AND md.document_id=d.id WHERE COALESCE(s.status,'published')='published' ORDER BY d.updated_at DESC,d.id DESC LIMIT 500").all()).results;
- const pages=(await db.prepare(`SELECT p.id,p.title,p.content,p.updated_at,md.tags,p.slug,o.slug AS organization_slug,'page' AS kind FROM pages p JOIN organizations o ON o.id=p.organization_id LEFT JOIN ra_document_state s ON s.kind='page' AND s.document_id=p.id LEFT JOIN ra_org_state os ON os.organization_id=o.id LEFT JOIN ra_document_details md ON md.kind='page' AND md.document_id=p.id WHERE COALESCE(s.status,p.status)='published' AND COALESCE(os.deleted,0)=0 AND ${pageVisible('p')} ORDER BY p.updated_at DESC,p.id DESC LIMIT 500`).all()).results;
+ const pages=(await db.prepare(`SELECT p.id,p.title,p.content,p.updated_at,md.tags,p.slug,o.slug AS organization_slug,'page' AS kind FROM pages p JOIN organizations o ON o.id=p.organization_id LEFT JOIN ra_document_state s ON s.kind='page' AND s.document_id=p.id LEFT JOIN ra_org_state os ON os.organization_id=o.id LEFT JOIN ra_document_details md ON md.kind='page' AND md.document_id=p.id WHERE COALESCE(s.status,p.status)='published' AND COALESCE(os.deleted,0)=0 AND ${publicOrgSQL('o')} AND ${pageVisible('p')} ORDER BY p.updated_at DESC,p.id DESC LIMIT 500`).all()).results;
  return [...records,...pages].map(d=>({...d,url:d.kind==='record'?`/records/${d.id}`:`/organizations/${encodeURIComponent(d.organization_slug)}/${encodeURIComponent(d.slug)}`,excerpt:plainText(d.content).slice(0,350)})).sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)));
 }
 export async function extendedRoute(path,request,db,user,body,url){
  const method=request.method;
  if(path==='/api/stats'&&method==='GET'){
   const record=await db.prepare("SELECT COUNT(*) AS n FROM archive_records d LEFT JOIN ra_document_state s ON s.kind='record' AND s.document_id=d.id WHERE COALESCE(s.status,'published')='published'").first();
-  const page=await db.prepare(`SELECT COUNT(*) AS n FROM pages d JOIN organizations o ON o.id=d.organization_id LEFT JOIN ra_document_state s ON s.kind='page' AND s.document_id=d.id LEFT JOIN ra_org_state os ON os.organization_id=o.id WHERE COALESCE(s.status,d.status)='published' AND COALESCE(os.deleted,0)=0 AND ${pageVisible('d')}`).first();
-  const org=await db.prepare('SELECT COUNT(*) AS n FROM organizations o LEFT JOIN ra_org_state s ON s.organization_id=o.id WHERE COALESCE(s.deleted,0)=0').first();
+  const page=await db.prepare(`SELECT COUNT(*) AS n FROM pages d JOIN organizations o ON o.id=d.organization_id LEFT JOIN ra_document_state s ON s.kind='page' AND s.document_id=d.id LEFT JOIN ra_org_state os ON os.organization_id=o.id WHERE COALESCE(s.status,d.status)='published' AND COALESCE(os.deleted,0)=0 AND ${publicOrgSQL('o')} AND ${pageVisible('d')}`).first();
+  const org=await db.prepare(`SELECT COUNT(*) AS n FROM organizations o LEFT JOIN ra_org_state s ON s.organization_id=o.id WHERE COALESCE(s.deleted,0)=0 AND ${publicOrgSQL('o')}`).first();
   return json({records:record.n,pages:page.n,organizations:org.n});
  }
  if(path==='/api/account/summary'&&method==='GET'){
